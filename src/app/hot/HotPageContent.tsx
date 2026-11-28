@@ -101,6 +101,13 @@ function HotPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedAvitag = searchParams.get("avitag");
+  // Which exact post a notification pointed at, if any — without this,
+  // EDeyHotViewer lands on whichever post resumeIndex picks (that
+  // person's own first-unseen post), not necessarily the one someone
+  // actually wished/commented/was told about. Null for every other entry
+  // point (tapping a ring on the rail, say), where there never was one
+  // specific post in mind.
+  const requestedPostId = searchParams.get("post");
 
   const myAvitag = useAuthStore((s) => s.avitag);
   const myImageUrl = useAuthStore(
@@ -293,6 +300,7 @@ function HotPageInner() {
         open
         people={people}
         initialIndex={initialIndex}
+        initialPostId={requestedPostId ?? undefined}
         now={now}
         seenPostIds={new Set([...myPosts, ...feed.flatMap((p) => p.posts)].filter((p) => p.seen).map((p) => p.id))}
         onPostViewed={markSeen}

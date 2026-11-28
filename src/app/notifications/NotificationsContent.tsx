@@ -274,7 +274,18 @@ function resolveNotificationTarget(
       href: `/hot?compose=1&placeholder=${encodeURIComponent("🎂 Oya, na you dey hot today , post yourself")}`,
     };
   }
-  if (targetType === "HOT_POST" && actorAvitag) return { kind: "route", href: `/hot?avitag=${encodeURIComponent(actorAvitag)}` };
+  // The post's own id rides along as `post` so the viewer opens straight
+  // to THAT post instead of wherever it'd otherwise land (that person's
+  // own first-unseen post — see EDeyHotViewer's resumeIndex) — every
+  // HOT_POST-targeted notification today always carries a real targetId,
+  // but an actor with no targetId still gets a working (if unspecific)
+  // link rather than none at all. Kept in sync with the backend's
+  // buildPushUrl by hand, same as everything else on this function's own
+  // doc comment.
+  if (targetType === "HOT_POST" && actorAvitag) {
+    const base = `/hot?avitag=${encodeURIComponent(actorAvitag)}`;
+    return { kind: "route", href: targetId ? `${base}&post=${encodeURIComponent(targetId)}` : base };
+  }
   const href = hrefForTarget(targetType, targetId);
   return href ? { kind: "route", href } : null;
 }

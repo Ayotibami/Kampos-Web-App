@@ -162,6 +162,7 @@ export function EDeyHotViewer({
   open,
   people,
   initialIndex,
+  initialPostId,
   now,
   seenPostIds,
   onPostViewed,
@@ -174,6 +175,16 @@ export function EDeyHotViewer({
   open: boolean;
   people: ViewerPerson[];
   initialIndex: number;
+  /** The exact post a notification (or any other specific-post deep link)
+   * pointed at — landing on the right PERSON via initialIndex isn't
+   * enough on its own if they have more than one live post; without this,
+   * the viewer falls back to resumeIndex below (that person's own first-
+   * unseen post), which is a different post than whatever someone was
+   * actually wished/commented/told about. Only consulted on the initial
+   * open (see the openKey block below), never while swiping between
+   * people mid-session — a swipe is "what's next," not "find that one
+   * post again." */
+  initialPostId?: string;
   now: number;
   /** Which individual posts have already been viewed — drives both a
    * bar's empty-vs-colored state and where a person's stack resumes. */
@@ -216,7 +227,20 @@ export function EDeyHotViewer({
   // stuck with whatever `direction` was at ITS OWN mount time — framer-
   // motion's documented fix for exactly this "swipeable carousel" shape.
   const [direction, setDirection] = useState(1);
-  const [postIndex, setPostIndex] = useState(0);
+  // Lazy initializer, not a bare 0 — the openKey block further down (which
+  // otherwise does this same lookup) only runs when openKey actually
+  // CHANGES after mount; on the very first render lastOpenKey's own
+  // useState initializer already captures that same opening openKey value
+  // in the same render, so openKey === lastOpenKey from the start and that
+  // block never fires at all. Without computing it here too, postIndex
+  // would just sit at 0 forever on a fresh mount — personIndex avoids this
+  // exact trap by initializing straight from initialIndex below instead of
+  // waiting on that block; postIndex needs the same treatment.
+  const [postIndex, setPostIndex] = useState(() => {
+    const posts0 = people[initialIndex]?.posts ?? [];
+    const requestedIdx = initialPostId ? posts0.findIndex((p) => p.id === initialPostId) : -1;
+    return requestedIdx !== -1 ? requestedIdx : resumeIndex(posts0, seenPostIds);
+  });
   const [introShowing, setIntroShowing] = useState(true);
   const [paused, setPaused] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -252,13 +276,20 @@ export function EDeyHotViewer({
   // (see ProfileView's identical lastSyncedUrlTab pattern elsewhere in this
   // app). A real useEffect calling setState synchronously in its body is
   // exactly what React's purity rule flags as a cascading-render risk.
-  const openKey = `${open}:${initialIndex}`;
+  const openKey = `${open}:${initialIndex}:${initialPostId ?? ""}`;
   const [lastOpenKey, setLastOpenKey] = useState(openKey);
   if (openKey !== lastOpenKey) {
     setLastOpenKey(openKey);
     if (open) {
       setPersonIndex(initialIndex);
-      setPostIndex(resumeIndex(people[initialIndex]?.posts ?? [], seenPostIds));
+      const initialPosts = people[initialIndex]?.posts ?? [];
+      // A specific post wins over resumeIndex's own guess when one was
+      // actually asked for (see initialPostId's own doc comment) — falls
+      // back to resumeIndex if that post isn't found at all (already
+      // expired/deleted by the time this was opened), same graceful
+      // degrade every other stale-deep-link case in this app already gets.
+      const requestedPostIdx = initialPostId ? initialPosts.findIndex((p) => p.id === initialPostId) : -1;
+      setPostIndex(requestedPostIdx !== -1 ? requestedPostIdx : resumeIndex(initialPosts, seenPostIds));
       setIntroShowing(true);
       setPaused(false);
     }
