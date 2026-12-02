@@ -17,6 +17,7 @@ import { motion, useAnimationControls } from "framer-motion";
 import { AppShell } from "@/components/layout/AppShell";
 import { Avatar } from "@/components/ui/Avatar";
 import { BirthdayCelebration, BirthdayCrown, BirthdayCake } from "@/components/profile/BirthdayCelebration";
+import { BirthdayWishesRail } from "@/components/profile/BirthdayWishesRail";
 import { MediaImage } from "@/components/ui/MediaFrame";
 import { Modal } from "@/components/ui/Modal";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
@@ -1341,6 +1342,14 @@ export function ProfileView({
               </div>
             )}
           </div>
+
+          {/* Public to anyone viewing this profile, not just on the
+              owner's actual birthday — it only ever renders at all once
+              there's a real live wish to show (see its own doc comment),
+              which in practice only happens during/right after a
+              celebration anyway, so no extra isBirthdayToday gate is
+              needed here. */}
+          <BirthdayWishesRail avitag={avitag} />
 
           {/* Below the bio, the page splits into two columns on desktop —
             gists on the left, a sticky comment panel on the right, same

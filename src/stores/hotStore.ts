@@ -676,3 +676,69 @@ if (typeof window !== "undefined") {
     }));
   });
 }
+
+/** One live wish post, shaped just enough for HotRing's segment/burn-down
+ * arc (same `id`/`expiresAt` HotRing already takes off a real HotPost —
+ * see HotRing.tsx's RingPost) plus the per-viewer `seen` flag the backend
+ * now computes (null-safe for a logged-out guest, who always gets false). */
+export interface WishPost {
+  id: string;
+  expiresAt: number;
+  seen: boolean;
+}
+
+/** One wisher, grouped with ALL of their still-live wish posts for this
+ * celebrant — the profile page's Wishes rail. Mirrors HotPerson's own
+ * {avitag, firstName, imageUrl, posts} shape on purpose, so the rail can
+ * feed the exact same HotRing component EDeyHotRail uses (multi-post
+ * segments, seen-dimming, burn-down speed) instead of a simplified
+ * one-off ring. Not part of HotState: this is per-profile data (whichever
+ * avitag the viewer happens to be looking at), not the shared feed/
+ * myPosts state everything else in this file manages, so a plain
+ * standalone fetch is a better fit than a store field nobody else reads. */
+export interface WishPerson {
+  avitag: string;
+  firstName: string;
+  imageUrl: string | null;
+  posts: WishPost[];
+}
+
+interface RawWish {
+  hot_post_id: string;
+  avitag: string;
+  created_at: string;
+  first_name: string | null;
+  image_url: string | null;
+  seen: boolean;
+}
+
+export async function fetchWishesFor(avitag: string): Promise<WishPerson[]> {
+  const res = await api.get<ApiEnvelope<RawWish[]>>(`/hot-posts/wishes/${encodeURIComponent(avitag)}`);
+  const rows = res.data.data ?? [];
+
+  // Group flat rows into one entry per wisher, same reduction hot.service.ts
+  // does server-side for the main feed — a wisher with 2+ posts gets one
+  // ring with 2+ segments, not 2 separate rings.
+  const byAvitag = new Map<string, WishPerson>();
+  for (const r of rows) {
+    const createdAt = new Date(r.created_at).getTime();
+    const post: WishPost = { id: r.hot_post_id, expiresAt: createdAt + DAY_MS, seen: r.seen };
+    const existing = byAvitag.get(r.avitag);
+    if (existing) {
+      existing.posts.push(post);
+    } else {
+      byAvitag.set(r.avitag, {
+        avitag: r.avitag,
+        firstName: r.first_name ?? r.avitag,
+        imageUrl: r.image_url ?? null,
+        posts: [post],
+      });
+    }
+  }
+  // Soonest-expiring first within each wisher — HotRing/buildRingGradient
+  // assume this order (segment 0 = most urgent post). Rows already arrive
+  // newest-first from the backend, so this is a no-op in practice; kept
+  // explicit for the same reason EDeyHotRail's own sort is.
+  for (const person of byAvitag.values()) person.posts.sort((a, b) => a.expiresAt - b.expiresAt);
+  return Array.from(byAvitag.values());
+}
