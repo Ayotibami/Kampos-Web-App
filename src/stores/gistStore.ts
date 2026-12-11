@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import axios from "axios";
 import { api, apiGet, apiErrorMessage, type ApiEnvelope } from "@/lib/api";
-import { uploadToCloudinaryDirect, type CloudinarySignature, type CloudinaryUploadResult } from "@/lib/cloudinary";
+import { uploadMediaDirect, type MediaUploadSignature, type MediaUploadResult } from "@/lib/media";
 import { cacheGet, cacheSet, cacheDeleteMatching } from "@/lib/dataCache";
 import { enqueue, getQueuedActions } from "@/lib/offlineQueue";
 import { wsClient } from "@/lib/ws";
@@ -795,9 +795,9 @@ export const useGistStore = create<GistState>((set, get) => ({
   },
 
   uploadMedia: async (gistId, file, name = "media", onProgress) => {
-    let sig: CloudinarySignature;
+    let sig: MediaUploadSignature;
     try {
-      const res = await api.get<ApiEnvelope<CloudinarySignature>>(
+      const res = await api.get<ApiEnvelope<MediaUploadSignature>>(
         `/gists/${encodeURIComponent(gistId)}/media/signature`,
       );
       if (!res.data?.data) throw new Error("No signature returned");
@@ -812,9 +812,9 @@ export const useGistStore = create<GistState>((set, get) => ({
       throw new MediaUploadError("signature", apiErrorMessage(err, "Couldn't start the upload"));
     }
 
-    let result: CloudinaryUploadResult;
+    let result: MediaUploadResult;
     try {
-      result = await uploadToCloudinaryDirect(file, name, sig, onProgress);
+      result = await uploadMediaDirect(file, name, sig, onProgress);
     } catch (err) {
       throw new MediaUploadError("upload", err instanceof Error ? err.message : "Upload failed");
     }

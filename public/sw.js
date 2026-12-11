@@ -93,6 +93,17 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
+  // ── ImageKit images → cache-first; video → browser handles it ─────────
+  //     <video> streams with Range requests (206), which the Cache API can't
+  //     store and which must never be answered from a cached full copy — so
+  //     only plain image loads go through cacheFirst here.
+  if (url.hostname === "ik.imagekit.io") {
+    if (e.request.destination !== "video" && e.request.destination !== "audio" && !e.request.headers.has("range")) {
+      e.respondWith(cacheFirst(e.request, IMAGES));
+    }
+    return;
+  }
+
   // ── Same-origin only beyond this point ────────────────────────────────
   if (url.origin !== self.location.origin) return;
 

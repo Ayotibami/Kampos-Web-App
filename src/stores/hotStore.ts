@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import axios from "axios";
 import { api, apiGet, apiErrorMessage, type ApiEnvelope } from "@/lib/api";
-import { uploadToCloudinaryDirect, type CloudinarySignature, type CloudinaryUploadResult } from "@/lib/cloudinary";
+import { uploadMediaDirect, type MediaUploadSignature, type MediaUploadResult } from "@/lib/media";
 import { wsClient } from "@/lib/ws";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -322,9 +322,9 @@ export const useHotStore = create<HotState>((set, get) => ({
   },
 
   createMedia: async (file, mediaKind, filename, text, onProgress, birthdayWishFor) => {
-    let sig: CloudinarySignature & { hot_post_id: string };
+    let sig: MediaUploadSignature & { hot_post_id: string };
     try {
-      const res = await api.post<ApiEnvelope<CloudinarySignature & { hot_post_id: string }>>(
+      const res = await api.post<ApiEnvelope<MediaUploadSignature & { hot_post_id: string }>>(
         "/hot-posts/upload-signature",
         { media_kind: mediaKind.toUpperCase() },
       );
@@ -337,9 +337,9 @@ export const useHotStore = create<HotState>((set, get) => ({
       throw new HotUploadError("signature", apiErrorMessage(err, "Couldn't start the upload"));
     }
 
-    let result: CloudinaryUploadResult;
+    let result: MediaUploadResult;
     try {
-      result = await uploadToCloudinaryDirect(file, filename, sig, onProgress);
+      result = await uploadMediaDirect(file, filename, sig, onProgress);
     } catch (err) {
       throw new HotUploadError("upload", err instanceof Error ? err.message : "Upload failed");
     }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { PlayIconFill, VolumeIconFill, MuteIconFill, ExpandIconFill, X } from "@/components/ui/icons";
-import { cloudinaryVideo } from "@/lib/cloudinary";
+import { mediaVideo } from "@/lib/media";
 
 /**
  * The autoplay-on-scroll video box shared by every admin surface that shows
@@ -61,7 +61,7 @@ export function AdminSpotVideoTile({
         {mediaUrl ? (
           <video
             ref={videoRef}
-            src={cloudinaryVideo(mediaUrl)}
+            src={mediaVideo(mediaUrl)}
             poster={thumbnailUrl ?? undefined}
             muted={muted}
             loop
@@ -122,7 +122,7 @@ export function VideoPreviewModal({ open, src, onClose }: { open: boolean; src: 
       </button>
       {open && src && (
         <video
-          src={cloudinaryVideo(src)}
+          src={mediaVideo(src)}
           controls
           autoPlay
           playsInline

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import axios from "axios";
 import { api, apiErrorMessage, type ApiEnvelope } from "@/lib/api";
-import { uploadToCloudinaryDirect, type CloudinarySignature, type CloudinaryUploadResult } from "@/lib/cloudinary";
+import { uploadMediaDirect, type MediaUploadSignature, type MediaUploadResult } from "@/lib/media";
 import { useAuthStore } from "@/stores/authStore";
 
 export type MediaUploadStage = "draft" | "signature" | "upload" | "finalize";
@@ -689,9 +689,9 @@ export const useSpotStore = create<SpotState>((set, get) => ({
       throw new SpotUploadError("draft", apiErrorMessage(err, "Couldn't start posting"));
     }
 
-    let sig: CloudinarySignature;
+    let sig: MediaUploadSignature;
     try {
-      const res = await api.get<ApiEnvelope<CloudinarySignature>>(`/spots/${encodeURIComponent(spotId)}/media/signature`);
+      const res = await api.get<ApiEnvelope<MediaUploadSignature>>(`/spots/${encodeURIComponent(spotId)}/media/signature`);
       if (!res.data?.data) throw new Error("No signature returned");
       sig = res.data.data;
     } catch (err) {
@@ -701,9 +701,9 @@ export const useSpotStore = create<SpotState>((set, get) => ({
       throw new SpotUploadError("signature", apiErrorMessage(err, "Couldn't start the upload"));
     }
 
-    let result: CloudinaryUploadResult;
+    let result: MediaUploadResult;
     try {
-      result = await uploadToCloudinaryDirect(file, filename, sig, onProgress);
+      result = await uploadMediaDirect(file, filename, sig, onProgress);
     } catch (err) {
       throw new SpotUploadError("upload", err instanceof Error ? err.message : "Upload failed");
     }

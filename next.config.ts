@@ -23,15 +23,18 @@ const csp = [
   // Never allowed in production — only Cloudinary, the real media host, is.
   // *.giphy.com covers the GIF/sticker picker's media CDN (thumbnails +
   // full-size images both come from Giphy-hosted subdomains, not ours).
-  `img-src 'self' data: blob: https://res.cloudinary.com https://*.giphy.com${isDev ? " https://picsum.photos https://fastly.picsum.photos" : ""}`,
-  `media-src 'self' blob: https://res.cloudinary.com https://*.giphy.com${isDev ? " https://www.w3schools.com" : ""}`,
+  // ik.imagekit.io: ImageKit, the media host new uploads move to (Cloudinary
+  // stays listed while older media still lives there).
+  `img-src 'self' data: blob: https://res.cloudinary.com https://ik.imagekit.io https://*.giphy.com${isDev ? " https://picsum.photos https://fastly.picsum.photos" : ""}`,
+  `media-src 'self' blob: https://res.cloudinary.com https://ik.imagekit.io https://*.giphy.com${isDev ? " https://www.w3schools.com" : ""}`,
   `font-src 'self'`,
   // api.giphy.com: the GIF/sticker picker's search/trending requests.
   // api.cloudinary.com: the browser uploads media straight there (see
   // uploadToCloudinaryDirect) — without it in connect-src the browser
   // silently blocks that XHR, which surfaces as a bare "network error",
   // not a CSP violation, making it look like a connectivity problem.
-  `connect-src 'self' ${API_ORIGIN} ${WS_ORIGIN} https://api.giphy.com https://api.cloudinary.com https://res.cloudinary.com https://*.giphy.com`,
+  // upload.imagekit.io: same story for ImageKit's direct browser uploads.
+  `connect-src 'self' ${API_ORIGIN} ${WS_ORIGIN} https://api.giphy.com https://api.cloudinary.com https://res.cloudinary.com https://upload.imagekit.io https://ik.imagekit.io https://*.giphy.com`,
   `frame-ancestors 'none'`,
   `base-uri 'self'`,
   `form-action 'self'`,

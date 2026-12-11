@@ -16,7 +16,7 @@ import { gistColorFor } from "@/lib/brand";
 import { ReportModal } from "@/components/gist/ReportModal";
 import { ConfirmModal, ErrorModal } from "@/components/ui/FeedbackModal";
 import { env } from "@/lib/env";
-import { cloudinaryVideo } from "@/lib/cloudinary";
+import { mediaVideo } from "@/lib/media";
 import { timeAgo } from "@/lib/format";
 import { playSound } from "@/lib/sounds";
 
@@ -390,7 +390,7 @@ function VideoCard({
       {renderVideo ? (
         <video
           ref={videoRef}
-          // cloudinaryVideo (f_auto,q_auto) — same codec/quality negotiation
+          // mediaVideo (f_auto,q_auto) — same codec/quality negotiation
           // Gist's own video tiles already apply (see GistMediaGrid.tsx).
           // Without it this served back whatever codec/container the
           // uploading device recorded in, verbatim: an iPhone records HEVC
@@ -400,7 +400,7 @@ function VideoCard({
           // the shimmer indefinitely instead of ever firing onLoadedData,
           // while the exact same clip through Gist's media pipeline plays
           // fine, since that path already negotiates a compatible codec.
-          src={video.media_url ? cloudinaryVideo(video.media_url) : undefined}
+          src={video.media_url ? mediaVideo(video.media_url) : undefined}
           poster={video.thumbnail_url ?? undefined}
           // object-contain + a solid black bed, not object-cover — a clip
           // that isn't 9:16 (landscape, square, whatever a student's phone

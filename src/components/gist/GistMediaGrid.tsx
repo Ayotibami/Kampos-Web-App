@@ -11,7 +11,7 @@ import {
   MuteIconFill,
 } from "@/components/ui/icons";
 import type { GistMedia } from "@/types";
-import { cloudinaryFit, cloudinaryFitSrcSet, cloudinaryVideo } from "@/lib/cloudinary";
+import { mediaFit, mediaFitSrcSet, mediaVideo } from "@/lib/media";
 import { useVideoSoundStore } from "@/stores/videoSoundStore";
 import { useAnyModalOpen } from "@/stores/modalStore";
 
@@ -472,9 +472,9 @@ function MediaTile({
   }
 
   if (fitHeightPx !== undefined) {
-    // cloudinaryFit (not cloudinarySmartCrop) — the whole point here is
+    // mediaFit (not mediaSmartCrop) — the whole point here is
     // showing the real, uncropped photo, which means the DELIVERED file
-    // itself can't be server-side cropped either (cloudinarySmartCrop's
+    // itself can't be server-side cropped either (mediaSmartCrop's
     // c_fill,ar_4:3 would crop the source before any CSS choice here ever
     // got a say). object-contain + an explicit height (a real BOX, not the
     // image's own natural size) scales the whole photo to fit inside that
@@ -485,8 +485,8 @@ function MediaTile({
     // generic black.
     return (
       <MediaImage
-        src={cloudinaryFit(item.media_url)}
-        srcSet={cloudinaryFitSrcSet(item.media_url)}
+        src={mediaFit(item.media_url)}
+        srcSet={mediaFitSrcSet(item.media_url)}
         sizes="(min-width: 768px) 740px, 100vw"
         alt=""
         onClick={handleImageTap}
@@ -503,8 +503,8 @@ function MediaTile({
     // ratio) is what splits the row's WIDTH between it and its sibling, so
     // neither one gets forced into a shape that isn't its own. No
     // aspect-ratio style needed here — width falls out of flexGrow, not a
-    // fixed box this image has to match. cloudinaryFit (not
-    // cloudinarySmartCrop) delivers the real, uncropped photo, same
+    // fixed box this image has to match. mediaFit (not
+    // mediaSmartCrop) delivers the real, uncropped photo, same
     // reasoning as the `contain`/fitHeightPx branches below — the CSS
     // crop here (object-cover, only actually cropping in the rare case the
     // row's own height got capped, see the MEDIA_HEIGHT_CEILING doc) needs
@@ -514,8 +514,8 @@ function MediaTile({
     // top/bottom, so there's no "keep the top" reasoning to preserve.
     return (
       <MediaImage
-        src={cloudinaryFit(item.media_url)}
-        srcSet={cloudinaryFitSrcSet(item.media_url)}
+        src={mediaFit(item.media_url)}
+        srcSet={mediaFitSrcSet(item.media_url)}
         sizes="(min-width: 768px) 740px, 100vw"
         alt=""
         onClick={handleImageTap}
@@ -554,15 +554,15 @@ function MediaTile({
   // reasoning and same rare-edge-case tradeoff as the justified duo above.
   // object-top (not object-center, unlike the duo above) — any crop here
   // is top/bottom, and the subject of a photo is more often framed near
-  // the top than dead center. cloudinaryFit here too, same reasoning as
-  // `contain`/the duo above — cloudinarySmartCrop's server-side c_fill
+  // the top than dead center. mediaFit here too, same reasoning as
+  // `contain`/the duo above — mediaSmartCrop's server-side c_fill
   // would force every photo into a flat 4:3 box before any of this box
   // sizing ever got a say, the exact thing this whole change exists to
   // stop doing.
   return (
     <MediaImage
-      src={cloudinaryFit(item.media_url)}
-      srcSet={cloudinaryFitSrcSet(item.media_url)}
+      src={mediaFit(item.media_url)}
+      srcSet={mediaFitSrcSet(item.media_url)}
       // Same real-width cap this tile's column renders at everywhere in the
       // app: max-w-[740px] from md (768px) up, full viewport width below.
       sizes="(min-width: 768px) 740px, 100vw"
@@ -631,7 +631,7 @@ function VideoTile({
   videoSyncRef?: VideoSyncRef;
   active?: boolean;
   /** See MediaTile's own doc — same deal, minus the server-side-crop
-   * concern images have (cloudinaryVideo negotiates codec, not crop, so
+   * concern images have (mediaVideo negotiates codec, not crop, so
    * there's no separate "already cropped" URL to worry about here). */
   fitHeightPx?: number;
   /** Feed-only (see FeedContent.tsx's own IntersectionObserver-based
@@ -890,7 +890,7 @@ function VideoTile({
       {renderVideo ? (
         <MediaVideo
           ref={videoRef}
-          src={cloudinaryVideo(item.media_url)}
+          src={mediaVideo(item.media_url)}
           poster={item.thumbnail_url}
           playsInline
           loop
