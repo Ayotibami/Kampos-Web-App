@@ -19,7 +19,7 @@ import { useSpotStore, SpotUploadError, type Spot } from "@/stores/spotStore";
 // matches MAX_VIDEO_DURATION_SECONDS/MAX_VIDEO_BYTES in
 // KamposBackend/src/modules/spot/spot.constants.ts.
 const MAX_DURATION_SECONDS = 300;
-const MAX_BYTES = 200 * 1024 * 1024;
+const MAX_BYTES = 100 * 1024 * 1024;
 const CAPTION_MAX_LEN = 220;
 // Grows with the content up to this ceiling, then scrolls inside itself —
 // same pattern as CommentComposer's COMPOSER_MAX_HEIGHT, just a shorter

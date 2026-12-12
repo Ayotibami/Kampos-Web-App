@@ -587,7 +587,7 @@ export function CreateGistSheet({
       setError(`No vex — videos can only be up to ${MAX_VIDEO_DURATION_SECONDS / 60} minutes long.`);
       setShowError(true);
     } else if (rejectedSize) {
-      setError("No vex — that file too big. Max be 10MB for photos, 150MB for videos.");
+      setError("No vex — that file too big. Max be 10MB for photos, 100MB for videos.");
       setShowError(true);
     }
 

@@ -14,14 +14,14 @@ export type AllowedMediaType = (typeof ALLOWED_MEDIA_TYPES)[number];
 // mobile data for no real benefit.
 //
 // MUST match the backend's own hard limits (KamposBackend
-// media.controller.ts's `finalize` handler: images 10MB, videos 150MB/120s)
+// media.controller.ts's `finalize` handler: images 10MB, videos 100MB/120s)
 // — these were previously out of sync (this used to allow 15MB images),
 // which meant a 10-15MB photo passed this check, got selected, then
 // silently failed on actual upload with the failure swallowed client-side:
 // the gist posted with its text but that photo just vanished, no error
 // shown anywhere.
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-export const MAX_VIDEO_BYTES = 150 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 // Kampos gists are quick, in-the-moment posts, not a video platform — 2
 // minutes covers a real phone-recorded clip comfortably (Twitter/X's own
 // *default*, non-Premium upload cap is 140s, for the same reason).
