@@ -55,11 +55,16 @@ class WSClient {
 
   private scheduleReconnect() {
     if (this.reconnectTimer) return;
+    // Full jitter: after a backend restart/deploy every connected client
+    // drops at the same instant — without randomization they'd all retry in
+    // lockstep (1s, 2s, 4s…) and hammer the freshly started server with a
+    // synchronized reconnect storm exactly when it's least able to cope.
+    const delay = Math.round(this.reconnectDelay * (0.5 + Math.random() * 0.5));
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      this.reconnectDelay = Math.min(this.reconnectDelay * 2, 15_000);
+      this.reconnectDelay = Math.min(this.reconnectDelay * 2, 30_000);
       this.connect();
-    }, this.reconnectDelay);
+    }, delay);
   }
 
   /** Subscribes to a broadcast topic (e.g. "comment:created"), connecting
