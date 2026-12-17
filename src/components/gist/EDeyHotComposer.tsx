@@ -9,6 +9,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { GIST_CARD_PALETTE } from "@/lib/brand";
 import { ALLOWED_MEDIA_TYPES, isAllowedMediaType, maxBytesFor, readVideoDurationSeconds } from "@/lib/mediaValidation";
 import { fitHeroTextarea } from "@/lib/heroText";
+import { shrinkImage } from "@/lib/imageShrink";
 import { useHotStore } from "@/stores/hotStore";
 import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
 
@@ -175,17 +176,21 @@ export function EDeyHotComposer({
 
   const openPicker = () => fileRef.current?.click();
 
-  const handleFile = async (file: File | undefined) => {
-    if (!file) return;
-    if (!isAllowedMediaType(file.type)) {
+  const handleFile = async (picked: File | undefined) => {
+    if (!picked) return;
+    if (!isAllowedMediaType(picked.type)) {
       setPickError("That file type no dey work — try a photo or video.");
       return;
     }
-    if (file.size > maxBytesFor(file.type)) {
+    const isVideo = picked.type.startsWith("video/");
+    // A photo is shrunk first (a phone photo is ~6 MB, ~0.5 MB after) and only
+    // THEN size-checked, so a big-but-fine photo isn't turned away. Never
+    // makes a file worse — anything it can't improve comes back as-is.
+    const file = isVideo ? picked : await shrinkImage(picked);
+    if (file.size > maxBytesFor(isVideo ? "video/mp4" : "image/jpeg")) {
       setPickError("That file too big abeg — try a smaller one.");
       return;
     }
-    const isVideo = file.type.startsWith("video/");
     if (isVideo) {
       // Checked before ever attaching it — same reasoning gists/Spot's own
       // pickers already use (reject instantly with a specific reason,

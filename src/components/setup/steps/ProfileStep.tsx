@@ -5,6 +5,7 @@ import { ErrorModal } from "@/components/ui/FeedbackModal";
 import { Camera, Plus } from "@/components/ui/icons";
 import { useSetupProfileStore } from "@/stores/setupProfileStore";
 import { LIMITS } from "@/lib/brand";
+import { shrinkImage } from "@/lib/imageShrink";
 import type { StepProps } from "../types";
 
 function bioCountColor(len: number): string {
@@ -29,7 +30,10 @@ export function ProfileStep({ onNext, setController }: StepProps) {
     if (!file) return;
     if (image?.uri) URL.revokeObjectURL(image.uri);
     setImage({ uri: URL.createObjectURL(file), type: file.type, name: file.name });
-    const url = await uploadAvatar(file, file.name);
+    // Preview uses the original instantly; what's uploaded is the shrunk copy
+    // (never worse than the original — see shrinkImage).
+    const toSend = await shrinkImage(file);
+    const url = await uploadAvatar(toSend, toSend.name);
     if (!url) setShowUploadError(true);
   };
 

@@ -28,6 +28,9 @@ export interface ImageKitSignature {
 // provider's own 5xx are retried; a 4xx (bad signature, invalid file, too
 // large) is deterministic and retrying just wastes the user's data.
 const MAX_UPLOAD_ATTEMPTS = 3;
+// No bytes sent for this long = the attempt is dead, not just slow.
+const STALL_TIMEOUT_MS = 60_000;
+const STALL_CHECK_INTERVAL_MS = 5_000;
 const UPLOAD_RETRY_BASE_DELAY_MS = 1000;
 
 const VIDEO_EXT = /\.(mp4|mov|m4v|webm|mkv|3gp|avi)$/i;
@@ -80,10 +83,33 @@ export function uploadToImageKitDirect(
       xhr.open("POST", sig.upload_url);
       xhr.timeout = 5 * 60 * 1000;
 
+      // A connection that's technically open but moving no bytes (a dead
+      // mobile signal) would otherwise sit here until the 5-minute timeout
+      // above, three attempts in a row, with nothing on screen to say so.
+      // If not a single byte goes out for STALL_TIMEOUT_MS, give up on this
+      // attempt and let the normal retry path take over. It stops watching
+      // the moment the body is fully sent — ImageKit's own processing time
+      // after that (a big video) is not a stall.
+      let stalled = false;
+      let lastActivity = Date.now();
+      const watchdog = setInterval(() => {
+        if (Date.now() - lastActivity > STALL_TIMEOUT_MS) {
+          stalled = true;
+          xhr.abort();
+        }
+      }, STALL_CHECK_INTERVAL_MS);
+
       xhr.upload.onprogress = (e) => {
+        lastActivity = Date.now();
         if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
       };
+      xhr.upload.onload = () => clearInterval(watchdog);
+      xhr.onabort = () => {
+        clearInterval(watchdog);
+        if (stalled) retry(() => reject(new CloudinaryUploadError("Upload stalled — check your connection")));
+      };
       xhr.onload = () => {
+        clearInterval(watchdog);
         let body: { message?: string; url?: string; fileId?: string; size?: number; width?: number; height?: number } = {};
         try {
           body = JSON.parse(xhr.responseText);
@@ -109,8 +135,14 @@ export function uploadToImageKitDirect(
           else reject(new CloudinaryUploadError(message));
         }
       };
-      xhr.onerror = () => retry(() => reject(new CloudinaryUploadError("Network error while uploading")));
-      xhr.ontimeout = () => retry(() => reject(new CloudinaryUploadError("Upload timed out")));
+      xhr.onerror = () => {
+        clearInterval(watchdog);
+        retry(() => reject(new CloudinaryUploadError("Network error while uploading")));
+      };
+      xhr.ontimeout = () => {
+        clearInterval(watchdog);
+        retry(() => reject(new CloudinaryUploadError("Upload timed out")));
+      };
       xhr.send(form);
     });
 

@@ -22,6 +22,8 @@ import { apiErrorMessage } from "@/lib/api";
 import { LIMITS, GIST_CARD_PALETTE, GIST_COLOR_KEYS, type GistColorKey } from "@/lib/brand";
 import { fitHeroTextarea } from "@/lib/heroText";
 import { stripInvisibleChars, sanitizeForSubmit, sanitizeFileName } from "@/lib/sanitize";
+import { shrinkImage } from "@/lib/imageShrink";
+import { usePostProgressStore } from "@/stores/postProgressStore";
 import { playSound } from "@/lib/sounds";
 import { QuotedGistPreview } from "./GistCard";
 import {
@@ -32,7 +34,46 @@ import {
   MAX_VIDEO_DURATION_SECONDS,
   readVideoDurationSeconds,
 } from "@/lib/mediaValidation";
-import type { Gist } from "@/types";
+import type { Gist, GistMedia } from "@/types";
+
+/** The saved media row the backend returns from a finalize/attach call. */
+function isMediaRow(value: unknown): value is GistMedia {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Partial<GistMedia>;
+  return typeof v.media_url === "string" && typeof v.media_id === "string";
+}
+
+const SYNC_ATTEMPTS = 3;
+const SYNC_RETRY_BASE_MS = 700;
+
+/**
+ * Fetches the finished gist from the server — fresh (never the 60s cache) and
+ * with a few retries, because this is the very last step of posting and it runs
+ * on whatever flaky mobile connection the post just went out over. Resolves with
+ * the best copy it got (possibly one still missing its media) or undefined if
+ * every attempt failed; it never throws, so a hiccup here can't strand the
+ * "Pending" placeholder.
+ */
+async function fetchSyncedGist(
+  getFresh: (gistId: string) => Promise<Gist | undefined>,
+  gistId: string,
+  expectedMedia: number,
+): Promise<Gist | undefined> {
+  let best: Gist | undefined;
+  for (let i = 0; i < SYNC_ATTEMPTS; i++) {
+    try {
+      const g = await getFresh(gistId);
+      if (g) {
+        best = g;
+        if ((g.media?.length ?? 0) >= expectedMedia) return g;
+      }
+    } catch {
+      /* try again below */
+    }
+    if (i < SYNC_ATTEMPTS - 1) await new Promise((r) => setTimeout(r, SYNC_RETRY_BASE_MS * 2 ** i));
+  }
+  return best;
+}
 
 // Both are only ever mounted while their own trigger state is true
 // (`{showCamera && <WebcamCapture .../>}`, `<GiphyPicker open={showGifPicker}
@@ -265,7 +306,7 @@ export function CreateGistSheet({
   const attachMediaUrl = useGistStore((s) => s.attachMediaUrl);
   const removeMediaApi = useGistStore((s) => s.removeMedia);
   const removeGistApi = useGistStore((s) => s.remove);
-  const getGist = useGistStore((s) => s.get);
+  const getFresh = useGistStore((s) => s.getFresh);
   const myImageUrl = useAuthStore(
     (s) => (s.profiles.find((p) => p.avitag === s.avitag)?.image_url as string | undefined) ?? null
   );
@@ -547,12 +588,16 @@ export function CreateGistSheet({
     let rejectedSpoof = false;
     let rejectedDuration = false;
 
-    for (const f of Array.from(files)) {
+    for (const original of Array.from(files)) {
+      let f = original;
       if (!isAllowedMediaType(f.type)) {
         rejectedType = true;
         continue;
       }
-      if (f.size > maxBytesFor(f.type)) {
+      const isImage = f.type.startsWith("image/");
+      // Videos are capped as picked. A photo is capped AFTER it's shrunk below
+      // — a 12 MB phone photo is perfectly postable once it's ~0.5 MB.
+      if (!isImage && f.size > maxBytesFor(f.type)) {
         rejectedSize = true;
         continue;
       }
@@ -561,6 +606,14 @@ export function CreateGistSheet({
       if (!(await isGenuineMedia(f))) {
         rejectedSpoof = true;
         continue;
+      }
+      if (isImage) {
+        // Never makes a file worse — anything it can't improve comes back as-is.
+        f = await shrinkImage(f);
+        if (f.size > maxBytesFor("image/jpeg")) {
+          rejectedSize = true;
+          continue;
+        }
       }
       // Reject an over-length video before it ever uploads a single byte
       // — much better than finding out only after a long upload has already
@@ -781,6 +834,7 @@ export function CreateGistSheet({
         const gistId = editGist!.gist_id;
         const newMedia = media.filter((m) => !m.existingId);
         const uploadedIds: string[] = [];
+        const uploadedRows: GistMedia[] = [];
         if (newMedia.length) {
           const results = await Promise.allSettled(
             newMedia.map((m) =>
@@ -793,6 +847,7 @@ export function CreateGistSheet({
             if (r.status === "fulfilled") {
               const id = extractMediaId(r.value);
               if (id) uploadedIds.push(id);
+              if (isMediaRow(r.value)) uploadedRows.push(r.value);
             }
           }
           const failed = results.find((r) => r.status === "rejected");
@@ -809,9 +864,17 @@ export function CreateGistSheet({
         if (removedMediaIds.length) {
           await Promise.all(removedMediaIds.map((id) => removeMediaApi(id).catch(() => null)));
         }
-        const fresh = await getGist(gistId).catch(() => undefined);
+        const keptRows = (editGist!.media ?? []).filter((m) => !removedMediaIds.includes(m.media_id));
+        const fresh = await fetchSyncedGist(getFresh, gistId, keptRows.length + uploadedRows.length);
         reset();
-        if (fresh) onPosted?.(fresh, "edited");
+        // If the server copy never came back (or came back short of the media
+        // we know was saved), build the edited gist from what's certain — the
+        // card must reflect the edit either way, never silently keep the old one.
+        const edited: Gist =
+          fresh && (fresh.media?.length ?? 0) >= keptRows.length + uploadedRows.length
+            ? fresh
+            : { ...(fresh ?? editGist!), gist_text: clean, media: [...keptRows, ...uploadedRows] };
+        onPosted?.(edited, "edited");
         // No optimistic UI for an edit — the sheet stays open through the
         // whole upload/save chain, so the sound waits for it to actually
         // finish rather than promising "done" while it's still posting.
@@ -860,6 +923,22 @@ export function CreateGistSheet({
     onClose();
     setPosting(false);
 
+    // Live progress for the placeholder's "Pending" tag. The compose sheet is
+    // already closed, so the feed card can't read this component's own
+    // uploadProgress state — it reads this store instead, keyed by the
+    // placeholder's id. Averaged over the real file uploads only (a GIF is just
+    // a link, there's nothing to upload).
+    const progress = usePostProgressStore.getState();
+    const fileUploads = !showPoll ? media.filter((m) => !m.remoteUrl) : [];
+    const itemPercent: Record<string, number> = {};
+    const reportProgress = (m: PickedMedia, pct: number) => {
+      setUploadProgress((p) => ({ ...p, [m.id]: pct }));
+      itemPercent[m.id] = pct;
+      const sum = fileUploads.reduce((acc, u) => acc + (itemPercent[u.id] ?? 0), 0);
+      progress.set(tempId, sum / fileUploads.length);
+    };
+    if (fileUploads.length) progress.set(tempId, 0);
+
     try {
       // Text creates the gist row first (unavoidable with the current
       // two-step API), but if any media fails, that gist is deleted again
@@ -876,12 +955,13 @@ export function CreateGistSheet({
         ...(quoteGist ? { quoted_gist_id: quoteGist.gist_id } : {}),
       });
       const gistId = gist!.gist_id;
+      let savedMedia: GistMedia[] = [];
       if (!showPoll && media.length) {
         const results = await Promise.allSettled(
           media.map((m) =>
             m.remoteUrl
               ? attachMediaUrl(gistId, m.remoteUrl, m.width, m.height)
-              : uploadMedia(gistId, m.blob!, m.name, (pct) => setUploadProgress((p) => ({ ...p, [m.id]: pct }))),
+              : uploadMedia(gistId, m.blob!, m.name, (pct) => reportProgress(m, pct)),
           ),
         );
         const failed = results.find((r) => r.status === "rejected");
@@ -889,16 +969,49 @@ export function CreateGistSheet({
           await removeGistApi(gistId).catch(() => null);
           throw (failed as PromiseRejectedResult).reason;
         }
+        savedMedia = results.flatMap((r) => (r.status === "fulfilled" && isMediaRow(r.value) ? [r.value] : []));
       }
-      const fresh = await getGist(gistId).catch(() => undefined);
+      if (fileUploads.length) progress.set(tempId, 100);
+
+      // Everything is saved on the server at this point — the post IS posted.
+      // All that's left is swapping the "Pending" placeholder for the real
+      // gist, and that must ALWAYS happen: a failure to re-read it (a dropped
+      // connection, a slow server) used to leave the placeholder stuck on
+      // "Pending" forever while the success toast still showed. So: fresh
+      // read with retries, and if it still won't come, build the gist from
+      // what's certain (the real id plus the media rows the server just
+      // confirmed) rather than leave the placeholder behind.
+      const fresh = await fetchSyncedGist(getFresh, gistId, savedMedia.length);
       reset();
-      if (fresh) onPostSynced?.(tempId, fresh);
+      const resolved: Gist =
+        fresh && (fresh.media?.length ?? 0) >= savedMedia.length
+          ? fresh
+          : { ...(fresh ?? { ...optimistic, ...gist!, counts: optimistic.counts }), gist_id: gistId, media: savedMedia };
+      const complete = resolved === fresh;
+      onPostSynced?.(tempId, resolved);
       notifyActionSucceeded("created");
+
+      // Used the fallback — quietly try again for the authoritative copy
+      // (poll options, exact counts) and swap it in under the real id.
+      if (!complete) {
+        void (async () => {
+          for (const wait of [4000, 12000]) {
+            await new Promise((r) => setTimeout(r, wait));
+            const later = await fetchSyncedGist(getFresh, gistId, savedMedia.length);
+            if (later && (later.media?.length ?? 0) >= savedMedia.length) {
+              onPostSynced?.(gistId, later);
+              return;
+            }
+          }
+        })();
+      }
     } catch (err) {
       console.error("[optimistic post] failed to create gist:", err);
       onPostFailed?.(tempId);
       notifyActionFailed("created");
       setForceOpen(true);
+    } finally {
+      progress.clear(tempId);
     }
   };
 

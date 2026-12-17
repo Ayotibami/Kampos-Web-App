@@ -19,6 +19,7 @@ import { ShareModal } from "./ShareModal";
 import { ErrorModal, ConfirmModal } from "@/components/ui/FeedbackModal";
 import { apiErrorMessage } from "@/lib/api";
 import { useGistStore, isPendingGistId, notifyActionSucceeded, notifyActionFailed } from "@/stores/gistStore";
+import { PendingBadge } from "./PendingBadge";
 import { useAuthStore } from "@/stores/authStore";
 import { requireAuth } from "@/lib/requireAuth";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -587,11 +588,7 @@ export const GistCard = memo(function GistCard({
           </div>
         </div>
 
-        {isPending && (
-          <span className="mt-1.5 shrink-0 rounded-full bg-warning/15 px-1.5 py-0.5 font-nunito text-[10px] font-bold leading-none text-warning md:text-[11px]">
-            Pending
-          </span>
-        )}
+        {isPending && <PendingBadge gistId={gist.gist_id} className="mt-1.5" />}
 
         {/* Actions — a three-dot trigger that pops share/flag out
             straight below it, each with its own distinct entrance so the

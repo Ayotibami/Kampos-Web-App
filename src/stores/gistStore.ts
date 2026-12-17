@@ -425,6 +425,10 @@ interface GistState {
     params?: { limit?: number; cursor?: string },
   ) => Promise<{ items: Gist[]; total?: number }>;
   get: (gistId: string) => Promise<Gist | undefined>;
+  /** Same as get(), but drops this gist's 60s cache entry first. For the moment
+   * right after a post finishes: anything that read the gist while its media was
+   * still attaching would otherwise hand back a stale, photo-less copy. */
+  getFresh: (gistId: string) => Promise<Gist | undefined>;
   /** The shared-link view: one target gist (any status — including a
    * removed/rejected one, which the caller renders its own "removed"
    * state for) plus chronological neighbors on each side. Doesn't touch
@@ -660,6 +664,11 @@ export const useGistStore = create<GistState>((set, get) => ({
       set({ error: apiErrorMessage(err, "Failed to load gist") });
       throw err;
     }
+  },
+
+  getFresh: async (gistId) => {
+    await cacheDeleteMatching(new RegExp(`^GET:/gists/${gistId.replace(/[^\w-]/g, "")}$`)).catch(() => {});
+    return get().get(gistId);
   },
 
   getContext: async (gistId, before = 15, after = 15) => {

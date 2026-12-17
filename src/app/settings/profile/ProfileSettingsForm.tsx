@@ -23,6 +23,7 @@ import { env } from "@/lib/env";
 import { HOBBIES, HOBBY_EMOJI } from "@/lib/hobbies";
 import { BirthdayPicker, BIRTHDAY_MONTHS, BIRTHDAY_DAYS_IN_MONTH, daysUntilBirthday, computeBirthdayAccess } from "@/components/settings/BirthdayPicker";
 import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
+import { shrinkImage } from "@/lib/imageShrink";
 
 const LEVELS = ["100", "200", "300", "400", "500", "600"];
 const MAX_HOBBIES = 6;
@@ -244,8 +245,12 @@ export function ProfileSettingsForm() {
     setImageUrl(URL.createObjectURL(file));
     setUploadingImage(true);
     try {
+      // The preview above uses the original instantly; what's actually sent is
+      // the shrunk copy (a phone photo is ~6 MB, ~0.5 MB after). Never worse
+      // than the original — anything it can't improve comes back as-is.
+      const toSend = await shrinkImage(file);
       const fd = new FormData();
-      fd.append("image", file, file.name);
+      fd.append("image", toSend, toSend.name);
       const res = await api.post<{ success: boolean; url?: string }>("/profiles/avatar-preupload", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });

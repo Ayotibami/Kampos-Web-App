@@ -15,6 +15,7 @@ import { ShareModal } from "./ShareModal";
 import { ErrorModal, ConfirmModal } from "@/components/ui/FeedbackModal";
 import { apiErrorMessage } from "@/lib/api";
 import { useGistStore, isPendingGistId, notifyActionSucceeded, notifyActionFailed } from "@/stores/gistStore";
+import { PendingBadge } from "./PendingBadge";
 import { useAuthStore } from "@/stores/authStore";
 import { requireAuth } from "@/lib/requireAuth";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -548,11 +549,7 @@ export const ProfileGistCard = memo(function ProfileGistCard({
               Anonymous
             </span>
           )}
-          {isPending && (
-            <span className="shrink-0 rounded-full bg-warning/15 px-1.5 py-0.5 font-nunito text-[10px] font-bold leading-none text-warning md:text-[11px]">
-              Pending
-            </span>
-          )}
+          {isPending && <PendingBadge gistId={gist.gist_id} />}
           <div ref={actionsRef} className="relative z-20 shrink-0">
           <motion.button
             type="button"
