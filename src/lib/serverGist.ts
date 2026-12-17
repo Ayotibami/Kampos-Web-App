@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 import type { Gist, GistCounts } from "@/types";
 
 export interface GistContext {
@@ -58,7 +59,7 @@ export async function fetchGistContext(
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const res = await fetch(
+    const res = await backendFetch(
       `${env.API_BASE}/gists/${encodeURIComponent(gistId)}/context?before=${before}&after=${after}`,
       {
         headers: cookieHeader ? { Cookie: cookieHeader } : {},
@@ -109,7 +110,7 @@ export async function fetchFeedGists(): Promise<Gist[]> {
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const res = await fetch(`${env.API_BASE}/gists?limit=30&feed_mode=gist`, {
+    const res = await backendFetch(`${env.API_BASE}/gists?limit=30&feed_mode=gist`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });
@@ -135,7 +136,7 @@ export async function fetchUserGists(
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const res = await fetch(
+    const res = await backendFetch(
       `${env.API_BASE}/gists/user/${encodeURIComponent(avitag)}?limit=30`,
       {
         headers: cookieHeader ? { Cookie: cookieHeader } : {},

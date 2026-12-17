@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 import { buildProfileAdminQuery, type ProfileAdminFilters } from "./profilesAdminQuery";
 
 export { buildProfileAdminQuery };
@@ -170,7 +171,7 @@ async function fetchProfilesList<T>(typePath: string, filters: ProfileAdminFilte
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
     const query = buildProfileAdminQuery(filters);
-    const res = await fetch(`${env.API_BASE}/idiot/profiles/${typePath}${query ? `?${query}` : ""}`, {
+    const res = await backendFetch(`${env.API_BASE}/idiot/profiles/${typePath}${query ? `?${query}` : ""}`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });
@@ -264,7 +265,7 @@ export async function getProfile(typePath: string, avitag: string): Promise<Prof
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const res = await fetch(`${env.API_BASE}/idiot/profiles/${typePath}/${avitag}`, {
+    const res = await backendFetch(`${env.API_BASE}/idiot/profiles/${typePath}/${avitag}`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });

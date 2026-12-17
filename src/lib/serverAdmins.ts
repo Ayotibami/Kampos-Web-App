@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 
 /**
  * A row from GET /idiot/admins — this is KamposBackend's PublicAccount
@@ -32,7 +33,7 @@ export async function listAdmins(): Promise<AdminSummary[]> {
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const res = await fetch(`${env.API_BASE}/idiot/admins`, {
+    const res = await backendFetch(`${env.API_BASE}/idiot/admins`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });

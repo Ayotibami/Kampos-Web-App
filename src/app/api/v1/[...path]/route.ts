@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
+import { identityHeaders, stripIdentityHeaders } from "@/lib/proxyIdentity";
 
 /**
  * Same-origin proxy in front of the real backend.
@@ -24,6 +25,7 @@ import { env } from "@/lib/env";
  */
 export const dynamic = "force-dynamic";
 
+const BACKEND_TIMEOUT_MS = 45_000;
 const HOP_BY_HOP_REQUEST_HEADERS = ["host", "content-length", "connection"];
 const HOP_BY_HOP_RESPONSE_HEADERS = ["content-encoding", "content-length", "transfer-encoding", "connection"];
 
@@ -45,13 +47,34 @@ async function proxy(request: NextRequest, path: string[]): Promise<NextResponse
     init.duplex = "half";
   }
 
+  // The backend rate-limits per client IP, but this proxy is the only thing
+  // it sees as its peer. Attach the shared secret + the visitor's real IP
+  // (see proxyIdentity.ts) so the backend can trust and use that IP. Any
+  // identity headers the visitor sent themselves are dropped first, so only
+  // values set here can ever arrive.
+  stripIdentityHeaders(headers);
+  for (const [k, v] of Object.entries(identityHeaders(request.headers))) headers.set(k, v);
+
+  // Without a bound, a hung/cold backend pins this function (and one of the
+  // platform's limited concurrent invocations) until the platform kills it
+  // — under load that cascades into every other request queueing behind it.
+  // Uploads are the slowest legitimate calls; they go straight to
+  // Cloudinary, so 45s is generous for everything that comes through here.
+  init.signal = AbortSignal.timeout(BACKEND_TIMEOUT_MS);
+
   let backendRes: Response;
   try {
     backendRes = await fetch(target, init);
-  } catch {
+  } catch (err) {
+    const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
     return NextResponse.json(
-      { success: false, message: "Abeg check your internet connection" },
-      { status: 502 },
+      {
+        success: false,
+        message: timedOut
+          ? "Server dey slow small — abeg try again"
+          : "Abeg check your internet connection",
+      },
+      { status: timedOut ? 504 : 502 },
     );
   }
 

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 import { buildAdminGistQuery } from "./adminGistQuery";
 import type { GistMedia, GistPoll } from "@/types";
 
@@ -131,7 +132,7 @@ export async function listGists(filters: AdminGistFilters = {}): Promise<AdminGi
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
     const query = buildAdminGistQuery(filters);
-    const res = await fetch(`${env.API_BASE}/idiot/gists${query ? `?${query}` : ""}`, {
+    const res = await backendFetch(`${env.API_BASE}/idiot/gists${query ? `?${query}` : ""}`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });

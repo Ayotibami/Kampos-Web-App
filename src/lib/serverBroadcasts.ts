@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 
 /** One row from GET /idiot/broadcasts — a past (or in-progress) mass email,
  * with live counts of how far sending has gotten. `pending_count` staying
@@ -39,7 +40,7 @@ export async function listBroadcasts(): Promise<BroadcastSummary[]> {
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const res = await fetch(`${env.API_BASE}/idiot/broadcasts`, {
+    const res = await backendFetch(`${env.API_BASE}/idiot/broadcasts`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });

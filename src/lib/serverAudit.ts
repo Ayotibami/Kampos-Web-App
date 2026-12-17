@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 import type { AuditLogFilters, AuditLogRow } from "./auditActions";
 
 // Re-exported so an existing `from "@/lib/serverAudit"` server-side import
@@ -29,7 +30,7 @@ export async function listAuditLogs(filters: AuditLogFilters = {}): Promise<Audi
     if (filters.cursor) params.set("cursor", filters.cursor);
     params.set("limit", String(filters.limit ?? 30));
 
-    const res = await fetch(`${env.API_BASE}/idiot/audit?${params.toString()}`, {
+    const res = await backendFetch(`${env.API_BASE}/idiot/audit?${params.toString()}`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });

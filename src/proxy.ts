@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
+import { identityHeaders } from "@/lib/proxyIdentity";
 
 const ACCESS_COOKIE = "kampos_at";
 const REFRESH_COOKIE = "kampos_rt";
@@ -64,9 +65,15 @@ export async function proxy(request: NextRequest) {
     // for-this-case maps to "guest" and bounces a perfectly legitimate,
     // still-logged-in admin out of /villagepeople. One short retry absorbs
     // the common transient case (cold start) instead of racing into that.
+    // Same identity headers as the /api/v1 proxy — this refresh call hits the
+    // backend's auth rate limiter, which must see the real visitor, not us.
+    const refreshHeaders = {
+      Cookie: request.headers.get("cookie") ?? "",
+      ...identityHeaders(request.headers),
+    };
     let refreshRes = await fetch(`${env.API_BASE}/auth/refresh`, {
       method: "POST",
-      headers: { Cookie: request.headers.get("cookie") ?? "" },
+      headers: refreshHeaders,
       signal: AbortSignal.timeout(5000),
     });
 
@@ -74,7 +81,7 @@ export async function proxy(request: NextRequest) {
       await new Promise((r) => setTimeout(r, 300));
       refreshRes = await fetch(`${env.API_BASE}/auth/refresh`, {
         method: "POST",
-        headers: { Cookie: request.headers.get("cookie") ?? "" },
+        headers: refreshHeaders,
         signal: AbortSignal.timeout(5000),
       });
     }

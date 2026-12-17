@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 import { buildUserSearchQuery } from "./userSearchQuery";
 import type { ProfileType } from "@/types";
 
@@ -131,7 +132,7 @@ export async function searchUsers(filters: UserSearchFilters = {}): Promise<Acco
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const res = await fetch(`${env.API_BASE}/idiot/users?${buildUserSearchQuery(filters)}`, {
+    const res = await backendFetch(`${env.API_BASE}/idiot/users?${buildUserSearchQuery(filters)}`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });
@@ -152,7 +153,7 @@ export async function getAccountDetail(accountId: string): Promise<AccountDetail
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const res = await fetch(`${env.API_BASE}/idiot/users/${accountId}`, {
+    const res = await backendFetch(`${env.API_BASE}/idiot/users/${accountId}`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });

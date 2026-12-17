@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 import type { Profile } from "@/types";
 
 /**
@@ -30,7 +31,7 @@ export const fetchStudentProfileByAvitag = cache(async function fetchStudentProf
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const res = await fetch(`${env.API_BASE}/profiles/students/${encodeURIComponent(avitag)}`, {
+    const res = await backendFetch(`${env.API_BASE}/profiles/students/${encodeURIComponent(avitag)}`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });

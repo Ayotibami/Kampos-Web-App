@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 
 export interface HqStats {
   accounts: { total: number; by_status: Record<string, number> };
@@ -32,7 +33,7 @@ export async function getHqStats(): Promise<HqStats | null> {
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const res = await fetch(`${env.API_BASE}/idiot/stats/hq`, {
+    const res = await backendFetch(`${env.API_BASE}/idiot/stats/hq`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });

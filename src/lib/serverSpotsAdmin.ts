@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 import { buildAdminSpotQuery } from "./adminSpotQuery";
 
 export { buildAdminSpotQuery };
@@ -62,7 +63,7 @@ export async function listSpots(filters: AdminSpotFilters = {}): Promise<{ spots
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
     const query = buildAdminSpotQuery(filters);
-    const res = await fetch(`${env.API_BASE}/idiot/spots${query ? `?${query}` : ""}`, {
+    const res = await backendFetch(`${env.API_BASE}/idiot/spots${query ? `?${query}` : ""}`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });

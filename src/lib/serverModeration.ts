@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 import type { GistMedia, GistPoll, ProfileType } from "@/types";
 
 /**
@@ -162,7 +163,7 @@ async function fetchModerationList<T>(path: string, limit?: number): Promise<T[]
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
     const query = limit ? `?limit=${limit}` : "";
-    const res = await fetch(`${env.API_BASE}/idiot/moderation/${path}${query}`, {
+    const res = await backendFetch(`${env.API_BASE}/idiot/moderation/${path}${query}`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       cache: "no-store",
     });

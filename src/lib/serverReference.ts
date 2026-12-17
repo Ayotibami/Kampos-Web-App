@@ -1,4 +1,5 @@
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 
 export interface CampusRow {
   campus_tag: string;
@@ -23,8 +24,8 @@ export interface MajorRow {
 export async function listCampusesAndMajors(): Promise<{ campuses: CampusRow[]; majors: MajorRow[] }> {
   try {
     const [campusesRes, majorsRes] = await Promise.all([
-      fetch(`${env.API_BASE}/misc/campuses`, { cache: "no-store" }),
-      fetch(`${env.API_BASE}/misc/majors`, { cache: "no-store" }),
+      backendFetch(`${env.API_BASE}/misc/campuses`, { cache: "no-store" }),
+      backendFetch(`${env.API_BASE}/misc/majors`, { cache: "no-store" }),
     ]);
     const campusesJson = campusesRes.ok ? ((await campusesRes.json()) as { data?: CampusRow[] }) : {};
     const majorsJson = majorsRes.ok ? ((await majorsRes.json()) as { data?: MajorRow[] }) : {};

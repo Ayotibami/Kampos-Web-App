@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { env } from "./env";
+import { backendFetch } from "./backendFetch";
 import { destinationFor } from "./authGate";
 import { isAdminRole } from "./roles";
 import type { AuthGateState } from "@/stores/authStore";
@@ -37,7 +38,7 @@ export const resolveServerAuthState = cache(async function resolveServerAuthStat
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.toString();
-    const res = await fetch(`${env.API_BASE}/account/profile`, {
+    const res = await backendFetch(`${env.API_BASE}/account/profile`, {
       headers: cookieHeader ? { Cookie: cookieHeader } : {},
       // Auth state is per-request, per-visitor — never cache across requests.
       cache: "no-store",
