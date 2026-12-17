@@ -35,7 +35,7 @@ function isExpiredOrExpiringSoon(token: string): boolean {
  * request — with the one thing only middleware can actually do:
  * forwarding the backend's new Set-Cookie headers onto the real response.
  */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const at = request.cookies.get(ACCESS_COOKIE)?.value;
   const rt = request.cookies.get(REFRESH_COOKIE)?.value;
 
