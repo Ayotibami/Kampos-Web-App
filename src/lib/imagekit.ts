@@ -7,11 +7,10 @@
  *  - No `f_auto,q_auto` equivalent is needed. ImageKit already serves the
  *    best format the browser's `Accept` header allows (WebP/AVIF) and
  *    optimises quality by default.
- *  - Video needs no transform at all for codec negotiation: ImageKit
- *    delivers an H.264 MP4 even for HEVC uploads (verified against a real
- *    iPhone-style `hvc1` clip), so `imagekitVideo` returns the URL as-is.
- *    Crucially it must NOT strip the query — a Spot's trim lives in
- *    `?tr=so-X,eo-Y` on the stored URL.
+ *  - Video DOES need a transform for codec negotiation: the plain URL serves
+ *    the upload's original codec (HEVC stays HEVC), so `imagekitVideo` adds
+ *    `f-mp4`. It must merge into, never strip, the query — a Spot's trim
+ *    lives in `?tr=so-X,eo-Y` on the stored URL.
  */
 
 const HOST = "ik.imagekit.io/";
@@ -52,7 +51,20 @@ export function imagekitFitSrcSet(url: string): string | undefined {
   return RESPONSIVE_WIDTHS.map((w) => `${withTransform(url, `w-${w},c-at_max`)} ${w}w`).join(", ");
 }
 
-/** See the file header — H.264 comes for free, and the trim query must survive. */
+/**
+ * Forces H.264 MP4 delivery (`f-mp4`). Verified live: ImageKit serves an
+ * upload's ORIGINAL codec at its plain URL — an iPhone HEVC clip stays HEVC
+ * (it plays on iOS/Safari but not on Firefox or many Android/Chrome
+ * devices) — while `?tr=f-mp4` returns H.264, supports range requests
+ * (seeking) and is smaller. A Spot's trim (`so-X,eo-Y`) already lives in the
+ * stored URL's `tr`, so the transform is merged into it, never replaced.
+ */
 export function imagekitVideo(url: string): string {
-  return url;
+  if (!isImageKitUrl(url)) return url;
+  const [base, query = ""] = url.split("?");
+  const params = new URLSearchParams(query);
+  const tr = (params.get("tr") ?? "").split(",").filter(Boolean);
+  if (!tr.some((t) => t.startsWith("f-"))) tr.push("f-mp4");
+  params.set("tr", tr.join(","));
+  return `${base}?${params.toString().replace(/%2C/g, ",").replace(/%3A/g, ":")}`;
 }
