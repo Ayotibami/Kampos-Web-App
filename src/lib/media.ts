@@ -36,6 +36,7 @@ import {
   imagekitSmartCrop,
   imagekitSrcSet,
   imagekitVideo,
+  imagekitVideoOriginal,
   isImageKitUrl,
 } from "./imagekit";
 import { uploadToImageKitDirect, type ImageKitSignature } from "./imagekitUpload";
@@ -95,6 +96,26 @@ export function mediaFitSrcSet(url: string): string | undefined {
     default:
       return undefined;
   }
+}
+
+/** The upload as stored, unprocessed — the fallback when the processed rendition is refused (quota, outage). */
+export function mediaVideoOriginal(url: string): string {
+  return mediaProviderOf(url) === "imagekit" ? imagekitVideoOriginal(url) : url;
+}
+
+/**
+ * For a bare <video> whose processed rendition failed to load: point it at
+ * the original instead and restart. Returns false when there is nothing
+ * better to try (not an ImageKit URL, or it already is the original), so the
+ * caller can fall through to its own failure handling.
+ */
+export function retryVideoAsOriginal(video: HTMLVideoElement, resume = false): boolean {
+  const current = video.currentSrc || video.src;
+  if (!current || mediaProviderOf(current) !== "imagekit" || current.includes("orig-true")) return false;
+  video.src = imagekitVideoOriginal(current);
+  video.load();
+  if (resume || video.autoplay) void video.play().catch(() => {});
+  return true;
 }
 
 /** Delivery-side codec/quality negotiation for video (e.g. iPhone HEVC → something Chrome can play). */

@@ -68,3 +68,16 @@ export function imagekitVideo(url: string): string {
   params.set("tr", tr.join(","));
   return `${base}?${params.toString().replace(/%2C/g, ",").replace(/%3A/g, ":")}`;
 }
+
+/**
+ * The upload exactly as stored — no processing. ImageKit serves `?tr=orig-true`
+ * without touching its video-processing quota, which is why it's the safety
+ * net when a `f-mp4` (or plain) request is refused with
+ * `ELIMIT - Video transformations limit exceeded`: the original codec is
+ * whatever the phone recorded (an iPhone's HEVC may not decode everywhere),
+ * but a clip that plays for most people beats one that plays for nobody.
+ */
+export function imagekitVideoOriginal(url: string): string {
+  if (!isImageKitUrl(url)) return url;
+  return `${url.split("?")[0]}?tr=orig-true`;
+}

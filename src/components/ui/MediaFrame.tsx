@@ -9,6 +9,7 @@ import {
   type VideoHTMLAttributes,
   type MouseEventHandler,
 } from "react";
+import { mediaVideoOriginal } from "@/lib/media";
 
 /**
  * Same grey token Avatar already falls back to (see Avatar.tsx) — applied as
@@ -153,6 +154,11 @@ export const MediaVideo = forwardRef<HTMLVideoElement, MediaVideoProps>(function
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Set once the processed rendition has failed: from then on the video is
+  // fetched as the stored original (see mediaVideoOriginal) — ImageKit refuses
+  // processed video outright when its quota runs out, and retrying the same
+  // refused URL would never help.
+  const [useOriginal, setUseOriginal] = useState(false);
   const innerRef = useRef<HTMLVideoElement>(null);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -163,10 +169,16 @@ export const MediaVideo = forwardRef<HTMLVideoElement, MediaVideoProps>(function
     setLoaded(false);
     setFailed(false);
     setAttempt(0);
+    setUseOriginal(false);
   }
 
   // Same retry-respecting failure path as MediaImage.
   const handleFailure = (notify?: () => void) => {
+    if (!useOriginal && src && mediaVideoOriginal(src) !== src) {
+      setUseOriginal(true);
+      setAttempt(0);
+      return;
+    }
     if (attempt < MAX_VIEW_ATTEMPTS - 1) {
       retryTimer.current = setTimeout(() => setAttempt((a) => a + 1), VIEW_RETRY_DELAY_MS);
     } else {
@@ -202,7 +214,7 @@ export const MediaVideo = forwardRef<HTMLVideoElement, MediaVideoProps>(function
   return (
     <video
       ref={setRefs}
-      src={withRetryParam(src, attempt)}
+      src={withRetryParam(useOriginal ? mediaVideoOriginal(src) : src, attempt)}
       // Same reasoning as MediaImage's own comment above.
       className={`${loaded ? "" : `${MEDIA_BG} animate-pulse`} ${className}`}
       style={style}

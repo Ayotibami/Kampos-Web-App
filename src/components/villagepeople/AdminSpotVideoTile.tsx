@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { PlayIconFill, VolumeIconFill, MuteIconFill, ExpandIconFill, X } from "@/components/ui/icons";
-import { mediaVideo } from "@/lib/media";
+import { mediaVideo, retryVideoAsOriginal } from "@/lib/media";
 
 /**
  * The autoplay-on-scroll video box shared by every admin surface that shows
@@ -68,6 +68,7 @@ export function AdminSpotVideoTile({
             playsInline
             preload="metadata"
             className="h-full w-full object-cover"
+            onError={(e) => { retryVideoAsOriginal(e.currentTarget); }}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand/20 to-brand/5">
@@ -126,6 +127,7 @@ export function VideoPreviewModal({ open, src, onClose }: { open: boolean; src: 
           controls
           autoPlay
           playsInline
+          onError={(e) => { retryVideoAsOriginal(e.currentTarget); }}
           className="max-h-[85vh] w-full rounded-2xl bg-black"
         />
       )}
