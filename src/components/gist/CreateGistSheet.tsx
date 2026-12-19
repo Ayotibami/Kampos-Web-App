@@ -23,12 +23,16 @@ import { LIMITS, GIST_CARD_PALETTE, GIST_COLOR_KEYS, type GistColorKey } from "@
 import { fitHeroTextarea } from "@/lib/heroText";
 import { stripInvisibleChars, sanitizeForSubmit, sanitizeFileName } from "@/lib/sanitize";
 import { shrinkImage } from "@/lib/imageShrink";
+import { shrinkVideo } from "@/lib/videoShrink";
+import VideoPrepNotice from "@/components/video/VideoPrepNotice";
 import { usePostProgressStore } from "@/stores/postProgressStore";
 import { playSound } from "@/lib/sounds";
 import { QuotedGistPreview } from "./GistCard";
 import {
   ALLOWED_MEDIA_TYPES,
   maxBytesFor,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_INPUT_BYTES,
   isAllowedMediaType,
   isGenuineMedia,
   MAX_VIDEO_DURATION_SECONDS,
@@ -518,6 +522,16 @@ export function CreateGistSheet({
   // show its own real progress instead of one opaque "posting..." spinner
   // for the whole sheet.
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
+  // 0–100 while a picked video is being shrunk on this device before it can be
+  // attached (see lib/videoShrink.ts); null when nothing is being prepared.
+  const [videoPrep, setVideoPrep] = useState<number | null>(null);
+  const prepAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => prepAbortRef.current?.abort(), []);
+  // Closing mid-shrink abandons it too: the finished video must never land in
+  // whatever draft this (still-mounted) sheet shows next.
+  useEffect(() => {
+    if (!open) prepAbortRef.current?.abort();
+  }, [open]);
 
   // Which target (a specific gist to edit, or "a new compose") the sheet's
   // fields were last seeded for. Compared during render — React's own
@@ -595,9 +609,11 @@ export function CreateGistSheet({
         continue;
       }
       const isImage = f.type.startsWith("image/");
-      // Videos are capped as picked. A photo is capped AFTER it's shrunk below
-      // — a 12 MB phone photo is perfectly postable once it's ~0.5 MB.
-      if (!isImage && f.size > maxBytesFor(f.type)) {
+      // A video is capped as picked only at the generous MAX_VIDEO_INPUT_BYTES;
+      // the real MAX_VIDEO_BYTES applies AFTER it's shrunk below. A photo is
+      // likewise capped AFTER it's shrunk — a 12 MB phone photo is perfectly
+      // postable once it's ~0.5 MB, and a 4K phone clip once it's 720p.
+      if (!isImage && f.size > MAX_VIDEO_INPUT_BYTES) {
         rejectedSize = true;
         continue;
       }
@@ -628,6 +644,28 @@ export function CreateGistSheet({
         } catch {
           /* couldn't read duration client-side (unusual codec, etc.) —
              let it through; the backend still enforces the real cap. */
+        }
+        // Shrink it on this device (smaller, H.264, fast to upload). Never
+        // worse than the original — anything it can't improve comes back as-is.
+        const abort = new AbortController();
+        prepAbortRef.current = abort;
+        setVideoPrep(0);
+        try {
+          const shrunk = await shrinkVideo(f, {
+            signal: abort.signal,
+            onProgress: (p) => setVideoPrep(Math.round(p * 100)),
+          });
+          f = shrunk.file;
+        } catch {
+          // Only an abort reaches here (the sheet was closed) — drop the pick.
+          return;
+        } finally {
+          if (prepAbortRef.current === abort) prepAbortRef.current = null;
+          setVideoPrep(null);
+        }
+        if (f.size > MAX_VIDEO_BYTES) {
+          rejectedSize = true;
+          continue;
         }
       }
       valid.push(f);
@@ -1323,6 +1361,8 @@ export function CreateGistSheet({
                 already hit it. Hidden entirely in poll mode — the two are
                 mutually exclusive, so there's nothing here worth mentioning
                 while showPoll is on. */}
+            {videoPrep !== null && <VideoPrepNotice percent={videoPrep} className="mt-3" />}
+
             {!showPoll && media.length === 0 && (
               <p className="mt-3 font-nunito text-xs text-faint">
                 You can attach up to {LIMITS.maxMediaPerGist} photos or videos.
@@ -1438,7 +1478,7 @@ export function CreateGistSheet({
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 aria-label="Add photos or videos"
-                disabled={showPoll || media.length >= LIMITS.maxMediaPerGist}
+                disabled={showPoll || media.length >= LIMITS.maxMediaPerGist || videoPrep !== null}
                 className="flex h-11 w-11 items-center justify-center rounded-full bg-brand text-white shadow-sm shadow-brand/30 transition hover:bg-brand-dark active:scale-95 disabled:opacity-40 disabled:shadow-none disabled:active:scale-100"
               >
                 <ImageIconFill className="h-5 w-5" weight="fill" />
@@ -1545,6 +1585,7 @@ export function CreateGistSheet({
                   !text.trim() ||
                   remaining < 0 ||
                   posting ||
+                  videoPrep !== null ||
                   (showPoll && (validPollOptions.length < LIMITS.pollMinOptions || hasEmptyPollOption))
                 }
                 loading={posting}

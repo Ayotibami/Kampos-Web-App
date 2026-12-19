@@ -14,11 +14,16 @@ import {
   PlayIconFill,
 } from "@/components/ui/icons";
 import { useSpotStore, SpotUploadError, type Spot } from "@/stores/spotStore";
+import { shrinkVideo } from "@/lib/videoShrink";
+import { MAX_VIDEO_INPUT_BYTES } from "@/lib/mediaValidation";
+import VideoPrepNotice from "./VideoPrepNotice";
 
 // Spot's own limits — deliberately larger than Gist's incidental video cap,
 // matches MAX_VIDEO_DURATION_SECONDS/MAX_VIDEO_BYTES in
 // KamposBackend/src/modules/spot/spot.constants.ts.
 const MAX_DURATION_SECONDS = 300;
+// What actually gets UPLOADED (after shrinking). What a person may PICK/record is
+// the more generous MAX_VIDEO_INPUT_BYTES — see lib/videoShrink.ts.
 const MAX_BYTES = 100 * 1024 * 1024;
 const CAPTION_MAX_LEN = 220;
 // Grows with the content up to this ceiling, then scrolls inside itself —
@@ -443,6 +448,11 @@ export function CreateVideoSheet({
   const [error, setError] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
   const [uploadPercent, setUploadPercent] = useState(0);
+  // 0–100 while the clip is being shrunk/trimmed on this device before upload
+  // (lib/videoShrink.ts); null when not preparing.
+  const [prepPercent, setPrepPercent] = useState<number | null>(null);
+  const prepAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => prepAbortRef.current?.abort(), []);
 
   const stopTimer = () => {
     if (timerRef.current !== null) {
@@ -707,8 +717,8 @@ export function CreateVideoSheet({
       const type = recorder.mimeType || mimeType || "video/webm";
       const blob = new Blob(chunksRef.current, { type });
       if (blob.size === 0) return;
-      if (blob.size > MAX_BYTES) {
-        setCameraError(`That clip's too big — max ${Math.round(MAX_BYTES / 1024 / 1024)}MB. Try a shorter one.`);
+      if (blob.size > MAX_VIDEO_INPUT_BYTES) {
+        setCameraError(`That clip's too big — max ${Math.round(MAX_VIDEO_INPUT_BYTES / 1024 / 1024)}MB. Try a shorter one.`);
         return;
       }
       setFile(blob);
@@ -785,8 +795,8 @@ export function CreateVideoSheet({
       setCameraError("That doesn't look like a video file.");
       return;
     }
-    if (f.size > MAX_BYTES) {
-      setCameraError(`That file's too big — max ${Math.round(MAX_BYTES / 1024 / 1024)}MB.`);
+    if (f.size > MAX_VIDEO_INPUT_BYTES) {
+      setCameraError(`That file's too big — max ${Math.round(MAX_VIDEO_INPUT_BYTES / 1024 / 1024)}MB.`);
       return;
     }
     setCameraError(null);
@@ -811,13 +821,38 @@ export function CreateVideoSheet({
     // the untouched default."
     const isTrimmed = trimStart > 0.05 || trimEnd < duration - 0.05;
     try {
-      const spot = await postSpot(
-        file,
-        fileName || "spot.mp4",
-        caption,
-        setUploadPercent,
-        isTrimmed ? { start: trimStart, end: trimEnd } : undefined,
-      );
+      // Shrink (and bake in the trim) on this device first: smaller upload,
+      // always H.264, and no metered server-side trim at playback. Never worse
+      // than the original — anything it can't do comes back as-is, and then the
+      // old path (upload untouched + server-side trim) applies exactly as before.
+      let toUpload: Blob = file;
+      let uploadName = fileName || "spot.mp4";
+      let trimForServer = isTrimmed ? { start: trimStart, end: trimEnd } : undefined;
+      const abort = new AbortController();
+      prepAbortRef.current = abort;
+      setPrepPercent(0);
+      try {
+        const shrunk = await shrinkVideo(file, {
+          name: uploadName,
+          trim: trimForServer,
+          signal: abort.signal,
+          onProgress: (p) => setPrepPercent(Math.round(p * 100)),
+        });
+        toUpload = shrunk.file;
+        uploadName = shrunk.file.name;
+        if (shrunk.trimApplied) trimForServer = undefined;
+      } catch {
+        // Only an abort lands here (this sheet unmounted) — nothing to post.
+        setPosting(false);
+        return;
+      } finally {
+        if (prepAbortRef.current === abort) prepAbortRef.current = null;
+        setPrepPercent(null);
+      }
+      if (toUpload.size > MAX_BYTES) {
+        throw new Error(`That clip's too big — max ${Math.round(MAX_BYTES / 1024 / 1024)}MB. Try a shorter one.`);
+      }
+      const spot = await postSpot(toUpload, uploadName, caption, setUploadPercent, trimForServer);
       onPosted(spot);
       // Ownership of the local preview ends here on success — the feed now
       // has the real, Cloudinary-hosted spot. reset() (via the `open`
@@ -1137,6 +1172,7 @@ export function CreateVideoSheet({
                   />
                 </div>
               </div>
+              {prepPercent !== null && <VideoPrepNotice percent={prepPercent} className="self-stretch" />}
               <button
                 type="button"
                 onClick={() => void handlePost()}
@@ -1146,7 +1182,7 @@ export function CreateVideoSheet({
                 {posting ? (
                   <>
                     <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                    {uploadPercent > 0 ? `${uploadPercent}%` : "Posting…"}
+                    {prepPercent !== null ? `Preparing ${prepPercent}%` : uploadPercent > 0 ? `${uploadPercent}%` : "Posting…"}
                   </>
                 ) : (
                   <>

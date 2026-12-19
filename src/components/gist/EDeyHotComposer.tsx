@@ -7,9 +7,18 @@ import { Avatar } from "@/components/ui/Avatar";
 import { X, Flame, ImageIconFill, SendIconFill, PlayIconFill } from "@/components/ui/icons";
 import { useAuthStore } from "@/stores/authStore";
 import { GIST_CARD_PALETTE } from "@/lib/brand";
-import { ALLOWED_MEDIA_TYPES, isAllowedMediaType, maxBytesFor, readVideoDurationSeconds } from "@/lib/mediaValidation";
+import {
+  ALLOWED_MEDIA_TYPES,
+  isAllowedMediaType,
+  maxBytesFor,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_INPUT_BYTES,
+  readVideoDurationSeconds,
+} from "@/lib/mediaValidation";
 import { fitHeroTextarea } from "@/lib/heroText";
 import { shrinkImage } from "@/lib/imageShrink";
+import { shrinkVideo } from "@/lib/videoShrink";
+import VideoPrepNotice from "@/components/video/VideoPrepNotice";
 import { useHotStore } from "@/stores/hotStore";
 import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
 
@@ -116,6 +125,15 @@ export function EDeyHotComposer({
   const [media, setMedia] = useState<{ url: string; kind: "image" | "video"; file: File } | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
+  // 0–100 while a picked video is being shrunk on this device (lib/videoShrink.ts); null otherwise.
+  const [videoPrep, setVideoPrep] = useState<number | null>(null);
+  const prepAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => prepAbortRef.current?.abort(), []);
+  // Closing mid-shrink abandons it too: the finished video must never land in
+  // whatever draft this (still-mounted) sheet shows next.
+  useEffect(() => {
+    if (!open) prepAbortRef.current?.abort();
+  }, [open]);
   // This component itself never unmounts between opens (only Modal's own
   // content conditionally renders) — a plain useState lazy initializer
   // would only ever pick once, on the very first mount. Re-picked as part
@@ -183,11 +201,17 @@ export function EDeyHotComposer({
       return;
     }
     const isVideo = picked.type.startsWith("video/");
+    if (isVideo && picked.size > MAX_VIDEO_INPUT_BYTES) {
+      setPickError("That file too big abeg — try a smaller one.");
+      return;
+    }
     // A photo is shrunk first (a phone photo is ~6 MB, ~0.5 MB after) and only
-    // THEN size-checked, so a big-but-fine photo isn't turned away. Never
-    // makes a file worse — anything it can't improve comes back as-is.
-    const file = isVideo ? picked : await shrinkImage(picked);
-    if (file.size > maxBytesFor(isVideo ? "video/mp4" : "image/jpeg")) {
+    // THEN size-checked, so a big-but-fine photo isn't turned away. A video is
+    // size-checked AFTER it is shrunk too (below) — a 4K phone clip is postable
+    // once it's 720p. Never makes a file worse — anything it can't improve
+    // comes back as-is.
+    let file = isVideo ? picked : await shrinkImage(picked);
+    if (!isVideo && file.size > maxBytesFor("image/jpeg")) {
       setPickError("That file too big abeg — try a smaller one.");
       return;
     }
@@ -205,6 +229,22 @@ export function EDeyHotComposer({
         setPickError("Could not read that video — try a different file.");
         return;
       }
+      const abort = new AbortController();
+      prepAbortRef.current = abort;
+      setPickError(null);
+      setVideoPrep(0);
+      try {
+        file = (await shrinkVideo(file, { signal: abort.signal, onProgress: (p) => setVideoPrep(Math.round(p * 100)) })).file;
+      } catch {
+        return; // aborted (composer closed) — drop the pick
+      } finally {
+        if (prepAbortRef.current === abort) prepAbortRef.current = null;
+        setVideoPrep(null);
+      }
+      if (file.size > MAX_VIDEO_BYTES) {
+        setPickError("That file too big abeg — try a smaller one.");
+        return;
+      }
     }
     setPickError(null);
     setMedia({ url: URL.createObjectURL(file), kind: isVideo ? "video" : "image", file });
@@ -218,7 +258,7 @@ export function EDeyHotComposer({
 
   const cycleColor = () => setColorIndex((i) => (i + 1) % GIST_CARD_PALETTE.length);
 
-  const canPost = (text.trim().length > 0 || !!media) && !posting;
+  const canPost = (text.trim().length > 0 || !!media) && !posting && videoPrep === null;
 
   const handlePost = async () => {
     if (!canPost) return;
@@ -277,6 +317,12 @@ export function EDeyHotComposer({
             <div className="absolute left-[80%] top-[18%]">
               <ConfettiBurst size={7} />
             </div>
+          </div>
+        )}
+
+        {videoPrep !== null && (
+          <div className="absolute inset-x-6 top-1/2 z-50 -translate-y-1/2">
+            <VideoPrepNotice percent={videoPrep} className="shadow-lg" />
           </div>
         )}
 

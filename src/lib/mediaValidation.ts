@@ -22,6 +22,11 @@ export type AllowedMediaType = (typeof ALLOWED_MEDIA_TYPES)[number];
 // shown anywhere.
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+// What a person may PICK. A phone clip is routinely over 100 MB (4K / 60 fps), and
+// it is shrunk in the browser before upload (lib/videoShrink.ts) — so the 100 MB
+// limit above applies to what actually gets uploaded, i.e. AFTER shrinking, not
+// to the file as picked. Anything bigger than this is not even attempted.
+export const MAX_VIDEO_INPUT_BYTES = 500 * 1024 * 1024;
 // Kampos gists are quick, in-the-moment posts, not a video platform — 2
 // minutes covers a real phone-recorded clip comfortably (Twitter/X's own
 // *default*, non-Premium upload cap is 140s, for the same reason).
