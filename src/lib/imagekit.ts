@@ -7,10 +7,11 @@
  *  - No `f_auto,q_auto` equivalent is needed. ImageKit already serves the
  *    best format the browser's `Accept` header allows (WebP/AVIF) and
  *    optimises quality by default.
- *  - Video DOES need a transform for codec negotiation: the plain URL serves
- *    the upload's original codec (HEVC stays HEVC), so `imagekitVideo` adds
- *    `f-mp4`. It must merge into, never strip, the query — a Spot's trim
- *    lives in `?tr=so-X,eo-Y` on the stored URL.
+ *  - Video is played as the stored original (`orig-true`): new uploads are
+ *    already small H.264 MP4 (shrunk on the device), and processing video is
+ *    what the free plan meters. The processed `f-mp4` rendition is only the
+ *    backup — except for an old server-side trim (`?tr=so-X,eo-Y` on the
+ *    stored URL), which only exists in the processed rendition.
  */
 
 const HOST = "ik.imagekit.io/";
@@ -52,32 +53,44 @@ export function imagekitFitSrcSet(url: string): string | undefined {
 }
 
 /**
- * Forces H.264 MP4 delivery (`f-mp4`). Verified live: ImageKit serves an
- * upload's ORIGINAL codec at its plain URL — an iPhone HEVC clip stays HEVC
- * (it plays on iOS/Safari but not on Firefox or many Android/Chrome
- * devices) — while `?tr=f-mp4` returns H.264, supports range requests
- * (seeking) and is smaller. A Spot's trim (`so-X,eo-Y`) already lives in the
- * stored URL's `tr`, so the transform is merged into it, never replaced.
+ * H.264 MP4 made by ImageKit (`f-mp4`) — metered video processing. An
+ * upload's plain URL keeps its original codec (an iPhone HEVC clip stays
+ * HEVC, which many Android/Chrome devices can't play); this converts it. A
+ * trim already in `tr` is kept: the format is merged in, never replacing it.
  */
-export function imagekitVideo(url: string): string {
-  if (!isImageKitUrl(url)) return url;
+function processed(url: string): string {
   const [base, query = ""] = url.split("?");
   const params = new URLSearchParams(query);
-  const tr = (params.get("tr") ?? "").split(",").filter(Boolean);
+  const tr = (params.get("tr") ?? "").split(",").filter((t) => t && t !== "orig-true");
   if (!tr.some((t) => t.startsWith("f-"))) tr.push("f-mp4");
   params.set("tr", tr.join(","));
   return `${base}?${params.toString().replace(/%2C/g, ",").replace(/%3A/g, ":")}`;
 }
 
-/**
- * The upload exactly as stored — no processing. ImageKit serves `?tr=orig-true`
- * without touching its video-processing quota, which is why it's the safety
- * net when a `f-mp4` (or plain) request is refused with
- * `ELIMIT - Video transformations limit exceeded`: the original codec is
- * whatever the phone recorded (an iPhone's HEVC may not decode everywhere),
- * but a clip that plays for most people beats one that plays for nobody.
- */
-export function imagekitVideoOriginal(url: string): string {
-  if (!isImageKitUrl(url)) return url;
+/** The upload exactly as stored — no processing, so it never touches the video quota. */
+function original(url: string): string {
   return `${url.split("?")[0]}?tr=orig-true`;
+}
+
+/** True for a URL carrying a server-side trim (start/end offset or duration). */
+function isTrimmed(url: string): boolean {
+  const tr = new URLSearchParams(url.split("?")[1] ?? "").get("tr") ?? "";
+  return tr.split(",").some((t) => /^(so|eo|du)-/.test(t));
+}
+
+/** What a video should be played from. Safe to apply twice. */
+export function imagekitVideo(url: string): string {
+  if (!isImageKitUrl(url)) return url;
+  return isTrimmed(url) ? processed(url) : original(url);
+}
+
+/**
+ * What to try if that fails: the converted copy for a clip this device can't
+ * decode, or — for a trimmed clip whose processing is refused — the untrimmed
+ * original. Pass the stored URL (or `imagekitVideo`'s result), not one already
+ * fallen back to. Null when there is nothing else to try.
+ */
+export function imagekitVideoFallback(url: string): string | null {
+  if (!isImageKitUrl(url)) return null;
+  return isTrimmed(url) ? original(url) : processed(url);
 }

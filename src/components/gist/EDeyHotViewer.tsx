@@ -10,6 +10,7 @@ import { ConfirmModal } from "@/components/ui/FeedbackModal";
 import { GIST_CARD_PALETTE, gistColorFor } from "@/lib/brand";
 import { compactNumber } from "@/lib/format";
 import { useVideoSoundStore } from "@/stores/videoSoundStore";
+import { mediaVideo, retryVideo, videoHasNoPicture } from "@/lib/media";
 
 export type ViewerPost = {
   id: string;
@@ -632,7 +633,7 @@ export function EDeyHotViewer({
             // in the same tick.
             <video
               ref={videoRef}
-              src={currentPost.mediaUrl}
+              src={currentPost.mediaUrl ? mediaVideo(currentPost.mediaUrl) : undefined}
               // A real Cloudinary-rendered frame shows instantly instead of
               // a blank/black rectangle while the clip itself streams in —
               // the same instant win a photo's own blurred backdrop gives.
@@ -651,12 +652,19 @@ export function EDeyHotViewer({
               // controls overlay from appearing on hold.
               className="pointer-events-none absolute inset-0 h-full w-full object-contain"
               style={{ WebkitTouchCallout: "none" } as React.CSSProperties}
-              onLoadedMetadata={(e) => setVideoDurationMs(Math.round(e.currentTarget.duration * 1000))}
+              onLoadedMetadata={(e) => {
+                const el = e.currentTarget;
+                setVideoDurationMs(Math.round(el.duration * 1000));
+                if (currentPost.mediaUrl && videoHasNoPicture(el)) retryVideo(el, currentPost.mediaUrl, !paused && !introShowing);
+              }}
               onLoadedData={() => setMediaLoaded(true)}
               // Same reasoning as the photo's own onError above — a video
               // that fails to load shouldn't spin forever or permanently
               // block auto-advance.
-              onError={() => setMediaLoaded(true)}
+              onError={(e) => {
+                const url = currentPost.mediaUrl;
+                if (!url || !retryVideo(e.currentTarget, url, !paused && !introShowing)) setMediaLoaded(true);
+              }}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center px-9" style={{ backgroundColor: bgColor }}>

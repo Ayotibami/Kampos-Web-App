@@ -16,7 +16,7 @@ import { gistColorFor } from "@/lib/brand";
 import { ReportModal } from "@/components/gist/ReportModal";
 import { ConfirmModal, ErrorModal } from "@/components/ui/FeedbackModal";
 import { env } from "@/lib/env";
-import { mediaVideo, retryVideoAsOriginal } from "@/lib/media";
+import { mediaVideo, retryVideo, videoHasNoPicture } from "@/lib/media";
 import { timeAgo } from "@/lib/format";
 import { playSound } from "@/lib/sounds";
 
@@ -417,9 +417,12 @@ function VideoCard({
           // has a head start, not the whole download.
           preload={active ? "auto" : "metadata"}
           onLoadedData={() => setVideoReady(true)}
-          // ImageKit refuses processed video when its quota is spent — fall
-          // back to the stored original instead of sitting on the shimmer.
-          onError={(e) => { retryVideoAsOriginal(e.currentTarget, active); }}
+          // Try the other rendition instead of sitting on the shimmer — on a
+          // failure, or a codec that loads with sound but no picture.
+          onError={(e) => { if (video.media_url) retryVideo(e.currentTarget, video.media_url, active); }}
+          onLoadedMetadata={(e) => {
+            if (video.media_url && videoHasNoPicture(e.currentTarget)) retryVideo(e.currentTarget, video.media_url, active);
+          }}
         />
       ) : (
         // Outside the window — no <video> element at all (see

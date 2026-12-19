@@ -9,7 +9,7 @@ import {
   type VideoHTMLAttributes,
   type MouseEventHandler,
 } from "react";
-import { mediaVideoOriginal } from "@/lib/media";
+import { mediaProviderOf, mediaVideo, mediaVideoFallback, videoHasNoPicture } from "@/lib/media";
 
 /**
  * Same grey token Avatar already falls back to (see Avatar.tsx) — applied as
@@ -148,17 +148,21 @@ type MediaVideoProps = Omit<VideoHTMLAttributes<HTMLVideoElement>, "src" | "onCl
 };
 
 export const MediaVideo = forwardRef<HTMLVideoElement, MediaVideoProps>(function MediaVideo(
-  { src, className = "", style, onClick, onLoadedData, onError, ...rest },
+  { src, className = "", style, onClick, onLoadedData, onLoadedMetadata, onError, ...rest },
   forwardedRef,
 ) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  // Set once the processed rendition has failed: from then on the video is
-  // fetched as the stored original (see mediaVideoOriginal) — ImageKit refuses
-  // processed video outright when its quota runs out, and retrying the same
-  // refused URL would never help.
-  const [useOriginal, setUseOriginal] = useState(false);
+  // ImageKit video is played as the stored original, with one other rendition
+  // to try if that fails (see mediaVideoFallback). Only ImageKit URLs are
+  // rewritten here: callers already passing a Cloudinary transform keep it.
+  const [useFallback, setUseFallback] = useState(false);
+  const [fallbackTried, setFallbackTried] = useState(false);
+  const fallback = src ? mediaVideoFallback(src) : null;
+  const primary = src && mediaProviderOf(src) === "imagekit" ? mediaVideo(src) : src;
+  // Swapping the source stops playback — remember to start it again.
+  const resume = useRef(false);
   const innerRef = useRef<HTMLVideoElement>(null);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -169,18 +173,29 @@ export const MediaVideo = forwardRef<HTMLVideoElement, MediaVideoProps>(function
     setLoaded(false);
     setFailed(false);
     setAttempt(0);
-    setUseOriginal(false);
+    setUseFallback(false);
+    setFallbackTried(false);
   }
 
-  // Same retry-respecting failure path as MediaImage.
+  const switchToFallback = () => {
+    resume.current = !!innerRef.current && !innerRef.current.paused;
+    setFallbackTried(true);
+    setUseFallback(true);
+  };
+
+  // Same retry-respecting failure path as MediaImage, after one go at the fallback.
   const handleFailure = (notify?: () => void) => {
-    if (!useOriginal && src && mediaVideoOriginal(src) !== src) {
-      setUseOriginal(true);
-      setAttempt(0);
+    if (fallback && !fallbackTried) {
+      switchToFallback();
       return;
     }
     if (attempt < MAX_VIEW_ATTEMPTS - 1) {
-      retryTimer.current = setTimeout(() => setAttempt((a) => a + 1), VIEW_RETRY_DELAY_MS);
+      retryTimer.current = setTimeout(() => {
+        // Retries go back to the first choice: after a network blip it is the
+        // one that works, while the fallback may be refused outright.
+        setUseFallback(false);
+        setAttempt((a) => a + 1);
+      }, VIEW_RETRY_DELAY_MS);
     } else {
       setFailed(true);
       notify?.();
@@ -214,14 +229,22 @@ export const MediaVideo = forwardRef<HTMLVideoElement, MediaVideoProps>(function
   return (
     <video
       ref={setRefs}
-      src={withRetryParam(useOriginal ? mediaVideoOriginal(src) : src, attempt)}
+      src={withRetryParam(useFallback && fallback ? fallback : (primary as string), attempt)}
       // Same reasoning as MediaImage's own comment above.
       className={`${loaded ? "" : `${MEDIA_BG} animate-pulse`} ${className}`}
       style={style}
       onClick={onClick}
       onLoadedData={(e) => {
         setLoaded(true);
+        if (resume.current) {
+          resume.current = false;
+          void e.currentTarget.play().catch(() => {});
+        }
         onLoadedData?.(e);
+      }}
+      onLoadedMetadata={(e) => {
+        if (fallback && !fallbackTried && videoHasNoPicture(e.currentTarget)) switchToFallback();
+        else onLoadedMetadata?.(e);
       }}
       onError={(e) => handleFailure(() => onError?.(e))}
       {...rest}

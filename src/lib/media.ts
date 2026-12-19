@@ -36,7 +36,7 @@ import {
   imagekitSmartCrop,
   imagekitSrcSet,
   imagekitVideo,
-  imagekitVideoOriginal,
+  imagekitVideoFallback,
   isImageKitUrl,
 } from "./imagekit";
 import { uploadToImageKitDirect, type ImageKitSignature } from "./imagekitUpload";
@@ -99,21 +99,33 @@ export function mediaFitSrcSet(url: string): string | undefined {
   }
 }
 
-/** The upload as stored, unprocessed — the fallback when the processed rendition is refused (quota, outage). */
-export function mediaVideoOriginal(url: string): string {
-  return mediaProviderOf(url) === "imagekit" ? imagekitVideoOriginal(url) : url;
+/** The second thing to try when `mediaVideo(url)` won't play, or null if there is none. */
+export function mediaVideoFallback(url: string): string | null {
+  return mediaProviderOf(url) === "imagekit" ? imagekitVideoFallback(url) : null;
+}
+
+/** Loaded, but with no picture — a codec the device can only half play (sound, black screen). */
+export function videoHasNoPicture(video: HTMLVideoElement): boolean {
+  return video.readyState >= 1 && video.videoWidth === 0;
 }
 
 /**
- * For a bare <video> whose processed rendition failed to load: point it at
- * the original instead and restart. Returns false when there is nothing
- * better to try (not an ImageKit URL, or it already is the original), so the
- * caller can fall through to its own failure handling.
+ * For a bare <video> playing `mediaVideo(url)` that failed: try the fallback,
+ * then the first choice once more (a network blip fails both), then give up.
+ * Returns false when there is nothing left to try.
  */
-export function retryVideoAsOriginal(video: HTMLVideoElement, resume = false): boolean {
-  const current = video.currentSrc || video.src;
-  if (!current || mediaProviderOf(current) !== "imagekit" || current.includes("orig-true")) return false;
-  video.src = imagekitVideoOriginal(current);
+export function retryVideo(video: HTMLVideoElement, url: string, resume = false): boolean {
+  const fallback = mediaVideoFallback(url);
+  if (!fallback) return false;
+  // The element can be reused for another clip — count tries per URL.
+  if (video.dataset.retryFor !== url) {
+    video.dataset.retryFor = url;
+    video.dataset.retryStep = "0";
+  }
+  const step = Number(video.dataset.retryStep);
+  if (step > 1) return false;
+  video.dataset.retryStep = String(step + 1);
+  video.src = step === 0 ? fallback : mediaVideo(url);
   video.load();
   if (resume || video.autoplay) void video.play().catch(() => {});
   return true;
