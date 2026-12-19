@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import axios from "axios";
 import { api, apiErrorMessage, type ApiEnvelope } from "@/lib/api";
-import { uploadMediaDirect, type MediaUploadSignature, type MediaUploadResult } from "@/lib/media";
+import { uploadMediaWithPoster, type MediaUploadSignature, type MediaUploadResult } from "@/lib/media";
 import { useAuthStore } from "@/stores/authStore";
 
 export type MediaUploadStage = "draft" | "signature" | "upload" | "finalize";
@@ -702,8 +702,11 @@ export const useSpotStore = create<SpotState>((set, get) => ({
     }
 
     let result: MediaUploadResult;
+    let poster: Awaited<ReturnType<typeof uploadMediaWithPoster>>["poster"];
     try {
-      result = await uploadMediaDirect(file, filename, sig, onProgress);
+      // `trim` is only still set when the clip was NOT cut on this device — the
+      // thumbnail then has to come from where the trimmed clip will start.
+      ({ result, poster } = await uploadMediaWithPoster(file, filename, sig, onProgress, trim?.start ?? 0));
     } catch (err) {
       throw new SpotUploadError("upload", err instanceof Error ? err.message : "Upload failed");
     }
@@ -718,6 +721,7 @@ export const useSpotStore = create<SpotState>((set, get) => ({
         width: result.width,
         height: result.height,
         caption: caption.trim() || undefined,
+        ...poster,
         // The uploaded bytes are always the untrimmed clip — trim is a
         // delivery-time Cloudinary transform the backend applies to the
         // stored media_url, never a second re-encoded upload.

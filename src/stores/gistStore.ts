@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import axios from "axios";
 import { api, apiGet, apiErrorMessage, type ApiEnvelope } from "@/lib/api";
-import { uploadMediaDirect, type MediaUploadSignature, type MediaUploadResult } from "@/lib/media";
+import { uploadMediaWithPoster, type MediaUploadSignature, type MediaUploadResult } from "@/lib/media";
 import { cacheGet, cacheSet, cacheDeleteMatching } from "@/lib/dataCache";
 import { enqueue, getQueuedActions } from "@/lib/offlineQueue";
 import { wsClient } from "@/lib/ws";
@@ -822,8 +822,9 @@ export const useGistStore = create<GistState>((set, get) => ({
     }
 
     let result: MediaUploadResult;
+    let poster: Awaited<ReturnType<typeof uploadMediaWithPoster>>["poster"];
     try {
-      result = await uploadMediaDirect(file, name, sig, onProgress);
+      ({ result, poster } = await uploadMediaWithPoster(file, name, sig, onProgress));
     } catch (err) {
       throw new MediaUploadError("upload", err instanceof Error ? err.message : "Upload failed");
     }
@@ -837,6 +838,7 @@ export const useGistStore = create<GistState>((set, get) => ({
         duration: result.duration,
         width: result.width,
         height: result.height,
+        ...poster,
       });
       return res.data?.data;
     } catch (err) {

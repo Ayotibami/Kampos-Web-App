@@ -40,6 +40,7 @@ import {
   isImageKitUrl,
 } from "./imagekit";
 import { uploadToImageKitDirect, type ImageKitSignature } from "./imagekitUpload";
+import { makeVideoPoster, uploadPoster, type UploadedPoster } from "./videoPoster";
 
 export type MediaProvider = "cloudinary" | "imagekit";
 
@@ -137,13 +138,39 @@ export function mediaVideo(url: string): string {
  */
 export type MediaUploadSignature =
   | (CloudinarySignature & { provider?: "cloudinary" })
-  | ImageKitSignature;
+  | (ImageKitSignature & {
+      /** Second one-time token, for the video's thumbnail. Absent from older backends. */
+      poster?: ImageKitSignature;
+    });
 
 /** Normalised result of a finished direct upload (Cloudinary-shaped; ImageKit's is mapped onto it). */
 export type MediaUploadResult = CloudinaryUploadResult;
 
 /** A provider's own rejection reason (not a network failure) — shown as-is to the user. */
 export const MediaUploadError = CloudinaryUploadError;
+
+/**
+ * A video upload with its own thumbnail: the frame is grabbed on this device
+ * while the video uploads, then sent as a plain picture. `poster` is null
+ * whenever that isn't possible (a photo, an older backend, a device that
+ * can't decode the clip, a slow connection) — the backend then falls back to
+ * its own thumbnail URL. Only the video upload itself can fail.
+ */
+export async function uploadMediaWithPoster(
+  file: Blob,
+  filename: string,
+  sig: MediaUploadSignature,
+  onProgress?: (percent: number) => void,
+  posterAtSeconds = 0,
+): Promise<{ result: MediaUploadResult; poster: UploadedPoster | null }> {
+  const posterSig = sig.provider === "imagekit" && file.type.startsWith("video/") ? sig.poster : undefined;
+  const frame = posterSig ? makeVideoPoster(file, posterAtSeconds) : null;
+  const result = await uploadMediaDirect(file, filename, sig, onProgress);
+  // Sent only once the video is safely up, so a failed video leaves no stray picture behind.
+  const blob = frame ? await frame : null;
+  const poster = blob && posterSig ? await uploadPoster(blob, posterSig) : null;
+  return { result, poster };
+}
 
 /**
  * Uploads straight from the browser to whichever provider the backend signed

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import axios from "axios";
 import { api, apiGet, apiErrorMessage, type ApiEnvelope } from "@/lib/api";
-import { uploadMediaDirect, type MediaUploadSignature, type MediaUploadResult } from "@/lib/media";
+import { uploadMediaWithPoster, type MediaUploadSignature, type MediaUploadResult } from "@/lib/media";
 import { wsClient } from "@/lib/ws";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -338,8 +338,9 @@ export const useHotStore = create<HotState>((set, get) => ({
     }
 
     let result: MediaUploadResult;
+    let poster: Awaited<ReturnType<typeof uploadMediaWithPoster>>["poster"];
     try {
-      result = await uploadMediaDirect(file, filename, sig, onProgress);
+      ({ result, poster } = await uploadMediaWithPoster(file, filename, sig, onProgress));
     } catch (err) {
       throw new HotUploadError("upload", err instanceof Error ? err.message : "Upload failed");
     }
@@ -356,6 +357,7 @@ export const useHotStore = create<HotState>((set, get) => ({
         duration: result.duration,
         width: result.width,
         height: result.height,
+        ...poster,
         ...(birthdayWishFor ? { birthday_wish_for: birthdayWishFor } : {}),
       });
       if (!res.data?.data) throw new Error("No post returned");
