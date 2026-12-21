@@ -199,7 +199,7 @@ export function MediaBlock({
   /** Feed-only — the media runs edge to edge across the card (the caller's
    * own horizontal padding is cancelled with a negative margin, so this
    * must only be passed where the media sits directly inside a `px-4`
-   * column), with the card's own 26px corner radius. One item fills the width; two stay
+   * column), with straight corners. One item fills the width; two stay
    * side by side exactly as before (the justified row), together filling
    * the width with the same small gap between them. Anything taller than
    * the height ceiling is cropped (object-cover) — tapping opens the
@@ -548,7 +548,7 @@ function MediaTile({
         }
         draggable={false}
         style={{ WebkitUserDrag: "none", flexGrow: flexGrow ?? 1, flexBasis: 0 } as React.CSSProperties}
-        className={`h-full min-w-0 cursor-pointer object-cover object-center ${fullBleed ? "rounded-[26px]" : "rounded-2xl"}`}
+        className={`h-full min-w-0 cursor-pointer object-cover object-center ${fullBleed ? "" : "rounded-2xl"}`}
       />
     );
   }
@@ -606,10 +606,9 @@ function MediaTile({
       // rare case it actually does end up narrower than the column.
       className={
         fullBleed
-          ? // Full width on every screen size; corners match the card's own
-            // 26px radius. Anything taller than the ceiling is cropped from
-            // the bottom.
-            "block w-full max-h-[50vh] cursor-pointer rounded-[26px] object-cover object-top"
+          ? // Full width on every screen size, straight corners; anything
+            // taller than the ceiling is cropped from the bottom.
+            "block w-full max-h-[50vh] cursor-pointer object-cover object-top"
           : contain
             ? "block w-full max-h-screen cursor-pointer rounded-2xl bg-brand-ink object-contain object-top md:mx-auto md:w-auto md:max-w-full"
             : "block w-full max-h-[50vh] cursor-pointer rounded-2xl object-cover object-top md:mx-auto md:w-auto md:max-w-full"
@@ -946,10 +945,10 @@ function VideoTile({
               ? "h-full w-full rounded-2xl bg-brand-ink object-contain"
               : cropped
                 ? fullBleed
-                  ? "h-full w-full rounded-[26px] object-cover object-center"
+                  ? "h-full w-full object-cover object-center"
                   : "h-full w-full rounded-2xl object-cover object-center"
                 : fullBleed
-                  ? "h-full w-full rounded-[26px] object-cover object-top"
+                  ? "h-full w-full object-cover object-top"
                   : "h-full w-full rounded-2xl object-cover object-top"
           }
         />
@@ -967,10 +966,10 @@ function VideoTile({
               ? "h-full w-full rounded-2xl bg-brand-ink object-contain"
               : cropped
                 ? fullBleed
-                  ? "h-full w-full rounded-[26px] object-cover object-center"
+                  ? "h-full w-full object-cover object-center"
                   : "h-full w-full rounded-2xl object-cover object-center"
                 : fullBleed
-                  ? "h-full w-full rounded-[26px] object-cover object-top"
+                  ? "h-full w-full object-cover object-top"
                   : "h-full w-full rounded-2xl object-cover object-top"
           }
         />
