@@ -92,8 +92,16 @@ export const FeedGistCard = memo(function FeedGistCard({
   onEdited,
   onReposted,
   renderVideo = true,
+  fullBleedMedia = false,
 }: {
   gist: Gist;
+  /** Opt-in, passed only by the main feed (FeedContent.tsx): on phone-size
+   * screens only, photos/videos run edge to edge across the card (two stay
+   * side by side, as before). Desktop always keeps the old
+   * look. Left off for the individual-gist page, which renders
+   * this same card (GistShareView) and keeps the old inset look. A repost
+   * never gets it either (see the MediaBlock call below). */
+  fullBleedMedia?: boolean;
   /** Feed-only windowing signal (see FeedContent.tsx's own
    * IntersectionObserver-based tracking and MediaBlock/VideoTile's own
    * doc) — false once this card has scrolled far enough outside the
@@ -622,6 +630,13 @@ export const FeedGistCard = memo(function FeedGistCard({
                   videoSyncRef={videoSyncRef}
                   onDoubleTapReact={triggerLoveReact}
                   renderVideo={renderVideo}
+                  // Edge to edge — only where the media sits directly in the
+                  // card's own px-4 column. A repost's own media is indented
+                  // inside RepostThreadLine, so it keeps the old look.
+                  // Phone-size screens only (isMobile = under 768px). On desktop
+                  // the card is wide and the screen short, so edge to edge would
+                  // crop most of a tall photo — desktop keeps the old look.
+                  fullBleed={fullBleedMedia && isMobile && !gist.quoted_gist_id}
                 />
               )}
             </>

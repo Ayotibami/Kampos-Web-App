@@ -158,6 +158,7 @@ export function MediaBlock({
   videoSyncRef,
   active,
   stackDuo,
+  fullBleed,
   fitHeightPx,
   onDoubleTapReact,
   renderVideo,
@@ -195,6 +196,17 @@ export function MediaBlock({
    * the same way, so the side-by-side crop (still the plainer, more
    * compact look for a scrolling list) stays its default. */
   stackDuo?: boolean;
+  /** Feed-only — the media runs edge to edge across the card (the caller's
+   * own horizontal padding is cancelled with a negative margin, so this
+   * must only be passed where the media sits directly inside a `px-4`
+   * column), with the card's own 26px corner radius. One item fills the width; two stay
+   * side by side exactly as before (the justified row), together filling
+   * the width with the same small gap between them. Anything taller than
+   * the height ceiling is cropped (object-cover) — tapping opens the
+   * overlay with the whole picture. The feed only turns this on for
+   * phone-size screens. Undefined (every other caller) keeps the
+   * existing look exactly. */
+  fullBleed?: boolean;
   /** Feed-only — the real, measured pixel budget left in the card after
    * the caption text above it (see GistCard.tsx's own ResizeObserver-based
    * measurement). Without this, a flat height cap has no way to know how
@@ -274,7 +286,7 @@ export function MediaBlock({
   return (
     <div
       data-media-block
-      className={`mt-2.5 ${isDuo && stackDuo ? "flex flex-col gap-1.5" : ""}`}
+      className={`mt-2.5 ${fullBleed ? "-mx-4" : ""} ${isDuo && stackDuo ? "flex flex-col gap-1.5" : ""}`}
     >
       {isDuo && stackDuo ? (
         items.map((item, idx) => (
@@ -334,6 +346,7 @@ export function MediaBlock({
               key={item.media_id}
               item={item}
               cropped
+              fullBleed={fullBleed}
               flexGrow={duoRatios[idx]}
               onMeasuredRatio={
                 knownRatio(item) === null
@@ -362,6 +375,7 @@ export function MediaBlock({
         <MediaTile
           item={items[0]}
           cropped={false}
+          fullBleed={fullBleed}
           onOpenOverlay={() => onOpenOverlay(0)}
           overlayOpen={overlayOpen}
           videoSyncRef={videoSyncRef}
@@ -385,6 +399,7 @@ function MediaTile({
   active,
   fitHeightPx,
   contain = false,
+  fullBleed = false,
   flexGrow,
   onMeasuredRatio,
   autoplay = true,
@@ -399,6 +414,9 @@ function MediaTile({
   overlayOpen: boolean;
   videoSyncRef?: VideoSyncRef;
   active?: boolean;
+  /** See MediaBlock's own doc. Only ever combined with cropped=false and no
+   * fitHeightPx/contain (the feed's own calls). */
+  fullBleed?: boolean;
   /** Video-only (see VideoTile's own doc) — feed-only windowing signal,
    * ignored entirely for an image item. */
   renderVideo?: boolean;
@@ -463,6 +481,7 @@ function MediaTile({
         onRequestPlay={onRequestPlay}
         fitHeightPx={fitHeightPx}
         contain={contain}
+        fullBleed={fullBleed}
         flexGrow={flexGrow}
         onMeasuredRatio={onMeasuredRatio}
         onDoubleTapReact={onDoubleTapReact}
@@ -529,7 +548,7 @@ function MediaTile({
         }
         draggable={false}
         style={{ WebkitUserDrag: "none", flexGrow: flexGrow ?? 1, flexBasis: 0 } as React.CSSProperties}
-        className="h-full min-w-0 cursor-pointer rounded-2xl object-cover object-center"
+        className={`h-full min-w-0 cursor-pointer object-cover object-center ${fullBleed ? "rounded-[26px]" : "rounded-2xl"}`}
       />
     );
   }
@@ -586,9 +605,14 @@ function MediaTile({
       // first time this was tried unscoped. md:mx-auto centers it for the
       // rare case it actually does end up narrower than the column.
       className={
-        contain
-          ? "block w-full max-h-screen cursor-pointer rounded-2xl bg-brand-ink object-contain object-top md:mx-auto md:w-auto md:max-w-full"
-          : "block w-full max-h-[50vh] cursor-pointer rounded-2xl object-cover object-top md:mx-auto md:w-auto md:max-w-full"
+        fullBleed
+          ? // Full width on every screen size; corners match the card's own
+            // 26px radius. Anything taller than the ceiling is cropped from
+            // the bottom.
+            "block w-full max-h-[50vh] cursor-pointer rounded-[26px] object-cover object-top"
+          : contain
+            ? "block w-full max-h-screen cursor-pointer rounded-2xl bg-brand-ink object-contain object-top md:mx-auto md:w-auto md:max-w-full"
+            : "block w-full max-h-[50vh] cursor-pointer rounded-2xl object-cover object-top md:mx-auto md:w-auto md:max-w-full"
       }
     />
   );
@@ -616,6 +640,7 @@ function VideoTile({
   active,
   fitHeightPx,
   contain = false,
+  fullBleed = false,
   flexGrow,
   onMeasuredRatio,
   autoplay = true,
@@ -630,6 +655,9 @@ function VideoTile({
   overlayOpen: boolean;
   videoSyncRef?: VideoSyncRef;
   active?: boolean;
+  /** See MediaBlock's own doc — full width on every screen size, straight
+   * corners, cropped (object-cover) at the height ceiling. */
+  fullBleed?: boolean;
   /** See MediaTile's own doc — same deal, minus the server-side-crop
    * concern images have (mediaVideo negotiates codec, not crop, so
    * there's no separate "already cropped" URL to worry about here). */
@@ -879,11 +907,13 @@ function VideoTile({
       className={
         fitHeightPx !== undefined
           ? "relative w-full"
-          : contain
-            ? "relative w-full max-h-screen md:mx-auto md:w-auto md:max-w-full"
-            : cropped
-              ? "relative h-full min-w-0"
-              : "relative w-full max-h-[50vh] md:mx-auto md:w-auto md:max-w-full"
+          : fullBleed
+            ? "relative w-full max-h-[50vh]"
+            : contain
+              ? "relative w-full max-h-screen md:mx-auto md:w-auto md:max-w-full"
+              : cropped
+                ? "relative h-full min-w-0"
+                : "relative w-full max-h-[50vh] md:mx-auto md:w-auto md:max-w-full"
       }
       onClick={canControl ? handleVideoTap : undefined}
     >
@@ -915,8 +945,12 @@ function VideoTile({
             fitHeightPx !== undefined || contain
               ? "h-full w-full rounded-2xl bg-brand-ink object-contain"
               : cropped
-                ? "h-full w-full rounded-2xl object-cover object-center"
-                : "h-full w-full rounded-2xl object-cover object-top"
+                ? fullBleed
+                  ? "h-full w-full rounded-[26px] object-cover object-center"
+                  : "h-full w-full rounded-2xl object-cover object-center"
+                : fullBleed
+                  ? "h-full w-full rounded-[26px] object-cover object-top"
+                  : "h-full w-full rounded-2xl object-cover object-top"
           }
         />
       ) : (
@@ -932,8 +966,12 @@ function VideoTile({
             fitHeightPx !== undefined || contain
               ? "h-full w-full rounded-2xl bg-brand-ink object-contain"
               : cropped
-                ? "h-full w-full rounded-2xl object-cover object-center"
-                : "h-full w-full rounded-2xl object-cover object-top"
+                ? fullBleed
+                  ? "h-full w-full rounded-[26px] object-cover object-center"
+                  : "h-full w-full rounded-2xl object-cover object-center"
+                : fullBleed
+                  ? "h-full w-full rounded-[26px] object-cover object-top"
+                  : "h-full w-full rounded-2xl object-cover object-top"
           }
         />
       )}

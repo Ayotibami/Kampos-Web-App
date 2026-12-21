@@ -648,6 +648,11 @@ export const ProfileGistCard = memo(function ProfileGistCard({
                   overlayOpen={overlayIndex !== null}
                   videoSyncRef={videoSyncRef}
                   onDoubleTapReact={triggerLoveReact}
+                  // Same as the main feed (see FeedGistCard): phone-size screens
+                  // only, edge to edge across the card, two stay side by side.
+                  // A repost's own media is indented inside RepostThreadLine, so
+                  // it keeps the old look.
+                  fullBleed={isMobile && !gist.quoted_gist_id}
                 />
               )}
             </>

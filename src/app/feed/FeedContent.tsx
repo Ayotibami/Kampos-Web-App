@@ -1233,6 +1233,7 @@ export function FeedContent({ initialGists }: { initialGists: Gist[] }) {
                             onEdited={handleGistEdited}
                             onReposted={handleGistReposted}
                             renderVideo={!farVideoGistIds.has(g.gist_id)}
+                            fullBleedMedia
                           />
                         </li>
                       ))}
