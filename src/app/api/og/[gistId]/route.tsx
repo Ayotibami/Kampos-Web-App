@@ -1,8 +1,13 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { ImageResponse } from "next/og";
 import { fetchGistContext } from "@/lib/serverGist";
 import { gistColorFor } from "@/lib/brand";
 import { timeAgo } from "@/lib/format";
 import { loadOgFonts, OG_TAG_STYLE, stripEmoji } from "@/lib/ogShared";
+import { mediaFit } from "@/lib/media";
+import { parseReplay } from "@/lib/replay";
+import { REPLAY_OG_HEIGHT, REPLAY_OG_WIDTH, ReplayOgImage } from "./replayImage";
 
 export const runtime = "nodejs";
 
@@ -14,6 +19,31 @@ const WIDTH = 1200;
 // opened directly all render it at full size, and this app's own share flow
 // links straight to the image, so that tradeoff is worth it here.
 const HEIGHT = 900;
+
+/**
+ * The picture the person picked, as a data URI the share image can always
+ * draw. The image renderer only reads PNG/JPEG/GIF, but a stored photo can be
+ * WebP (ImageKit serves the original format) and Cloudinary's f_auto can hand
+ * back WebP/AVIF — so ask the provider for a JPEG, fetch it here with a time
+ * limit, and check what came back. Any problem returns null and the image
+ * shows its placeholder polaroid instead of failing as a whole.
+ */
+async function loadReplayPhoto(rawUrl: string): Promise<string | null> {
+  try {
+    const url = mediaFit(rawUrl, 600)
+      .replace("c-at_max", "c-at_max,f-jpg")
+      .replace("f_auto,q_auto", "f_jpg,q_80");
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { Accept: "image/jpeg,image/png" } });
+    if (!res.ok) return null;
+    const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (type !== "image/jpeg" && type !== "image/png" && type !== "image/gif") return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length === 0 || buf.length > 6 * 1024 * 1024) return null;
+    return `data:${type};base64,${buf.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(request: Request, { params }: { params: Promise<{ gistId: string }> }) {
   const { gistId } = await params;
@@ -27,6 +57,44 @@ export async function GET(request: Request, { params }: { params: Promise<{ gist
   }
 
   const { target } = context;
+
+  // A Kampos Replay gist gets its own picture — the full checklist with a
+  // Light or Dark look (?theme=), and ?download=1 makes the browser save it
+  // instead of showing it (that's what "Save image" uses).
+  const replay = parseReplay(target.replay);
+  if (replay) {
+    const url = new URL(request.url);
+    const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
+    const photo = target.media?.find((m) => m.media_type !== "VIDEO");
+    const photoSrc = photo ? await loadReplayPhoto(photo.media_url) : null;
+    const logoBuffer = await readFile(path.join(process.cwd(), "public", "icons", "icon-mark-white.png"));
+    const logoSrc = `data:image/png;base64,${logoBuffer.toString("base64")}`;
+    const replayImage = new ImageResponse(
+      <ReplayOgImage
+        gist={target}
+        replay={replay}
+        theme={theme}
+        photoUrl={photoSrc}
+        logoSrc={logoSrc}
+      />,
+      {
+        width: REPLAY_OG_WIDTH,
+        height: REPLAY_OG_HEIGHT,
+        fonts: [
+          { name: "Nunito", data: fonts.bold, weight: 700, style: "normal" },
+          { name: "Nunito", data: fonts.extraBold, weight: 800, style: "normal" },
+        ],
+      },
+    );
+    // Short shared-cache life: the photo can land a moment after the gist
+    // does, and a crawler must not keep a photo-less copy for a day.
+    replayImage.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, stale-while-revalidate=3600");
+    if (url.searchParams.get("download") === "1") {
+      replayImage.headers.set("Content-Disposition", `attachment; filename="kampos-replay-${replay.year}-${theme}.png"`);
+    }
+    return replayImage;
+  }
+
   const text = stripEmoji(target.gist_text ?? "");
   // Every media type shows here — images, GIFs/stickers (both just plain
   // image URLs from GIPHY, media_type IMAGE), and video too: a video has no

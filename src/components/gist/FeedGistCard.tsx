@@ -11,6 +11,8 @@ import { GistMediaOverlay } from "./GistMediaOverlay";
 import { ShortGist, PopActionButton, RepostThreadLine } from "./GistCard";
 import { ExpandableText, MediaBlock, SHORT_TEXT } from "./GistMediaGrid";
 import { PollBlock } from "./PollBlock";
+import { ReplayCard } from "@/components/replay/ReplayCard";
+import { parseReplay } from "@/lib/replay";
 import { CampusTag, MajorTag, LevelTag } from "./GistTags";
 import { ReactionButton } from "./ReactionButton";
 import { ReportModal } from "./ReportModal";
@@ -93,8 +95,12 @@ export const FeedGistCard = memo(function FeedGistCard({
   onReposted,
   renderVideo = true,
   fullBleedMedia = false,
+  replayFull = false,
 }: {
   gist: Gist;
+  /** The shared-link page shows a Kampos Replay gist in full (every item)
+   * instead of the feed's five-row preview. Ignored for ordinary gists. */
+  replayFull?: boolean;
   /** Opt-in, passed only by the main feed (FeedContent.tsx): on phone-size
    * screens only, photos/videos run edge to edge across the card (two stay
    * side by side, as before). Desktop always keeps the old
@@ -605,7 +611,10 @@ export const FeedGistCard = memo(function FeedGistCard({
         className={gist.quoted_gist_id ? "relative pt-2.5" : "relative px-4 pt-2.5"}
       >
         {(() => {
-          const content = (
+          const replayData = parseReplay(gist.replay);
+          const content = replayData ? (
+            <ReplayCard gist={gist} variant={replayFull ? "full" : "feed"} />
+          ) : (
             <>
               {short ? (
                 <ShortGist

@@ -139,6 +139,7 @@ import { FloatingComposeButton } from "@/components/gist/FloatingComposeButton";
 import { PullIndicator, usePullToRefresh } from "@/components/ui/PullToRefresh";
 import { AnimatePresence } from "framer-motion";
 import { useGistStore, getFreshFeedSnapshot, patchGistPoll } from "@/stores/gistStore";
+import { ReplayFeedEntry } from "@/components/replay/ReplayFeedEntry";
 import { pingActivity } from "@/lib/activityPing";
 import { useCommentStore } from "@/stores/commentStore";
 import { useLayoutStore } from "@/stores/layoutStore";
@@ -993,6 +994,8 @@ export function FeedContent({ initialGists }: { initialGists: Gist[] }) {
 
   return (
     <AppShell variant="feed">
+      {/* Carries a just-signed-in guest on to the Replay checklist (once). */}
+      <ReplayFeedEntry withBanner={false} />
       <div className="flex h-dvh w-full overflow-hidden">
         {/* Center Feed */}
         <div
@@ -1213,6 +1216,7 @@ export function FeedContent({ initialGists }: { initialGists: Gist[] }) {
                 <PullIndicator pull={pull} state={state} />
                 <div className="flex flex-1 justify-center px-4 pb-24 pt-3 sm:pt-4 md:pb-8">
                   <div className="w-full max-w-[740px]">
+                    <ReplayFeedEntry />
                     <ul className="flex flex-col gap-3">
                       {gists.map((g) => (
                         <li

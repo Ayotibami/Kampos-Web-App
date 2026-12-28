@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { HydrateAuth } from "@/components/auth/HydrateAuth";
 import { resolveServerAuthState } from "@/lib/serverAuth";
 import { fetchGistContext } from "@/lib/serverGist";
+import { REPLAY_TOTAL, parseReplay } from "@/lib/replay";
 import { GistShareView } from "./GistShareView";
 
 const OG_TITLE_FALLBACK = "Kampos — your campus life in one app";
@@ -20,9 +21,18 @@ export async function generateMetadata({
     return { title: OG_TITLE_FALLBACK, description: OG_DESCRIPTION };
   }
   const { target } = context;
-  const title = `Checkout ${target.avitag}'s gist on Kampos`;
-  const description = target.gist_text.slice(0, 150);
-  const imageUrl = `/api/og/${encodeURIComponent(gistId)}`;
+  // A Kampos Replay shares as its own card: the score in the title, a nudge
+  // to make yours in the description, and the full-checklist picture.
+  const replay = parseReplay(target.replay);
+  const title = replay
+    ? `${target.avitag}'s Kampos Replay ${replay.year}: ${replay.score}/${REPLAY_TOTAL}`
+    : `Checkout ${target.avitag}'s gist on Kampos`;
+  const description = replay
+    ? "How many did you get? Tick yours on Kampos and see who beats this score."
+    : target.gist_text.slice(0, 150);
+  const imageUrl = replay
+    ? `/api/og/${encodeURIComponent(gistId)}?theme=light`
+    : `/api/og/${encodeURIComponent(gistId)}`;
 
   return {
     title,

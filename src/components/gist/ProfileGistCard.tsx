@@ -9,6 +9,8 @@ import { GistMediaOverlay } from "./GistMediaOverlay";
 import { ShortGist, PopActionButton, RepostThreadLine } from "./GistCard";
 import { ExpandableText, MediaBlock, SHORT_TEXT } from "./GistMediaGrid";
 import { PollBlock } from "./PollBlock";
+import { ReplayCard } from "@/components/replay/ReplayCard";
+import { parseReplay } from "@/lib/replay";
 import { ReactionButton } from "./ReactionButton";
 import { ReportModal } from "./ReportModal";
 import { ShareModal } from "./ShareModal";
@@ -624,7 +626,10 @@ export const ProfileGistCard = memo(function ProfileGistCard({
         className={gist.quoted_gist_id ? "relative pt-2.5" : "relative px-4 pt-2.5"}
       >
         {(() => {
-          const content = (
+          const replayData = parseReplay(gist.replay);
+          const content = replayData ? (
+            <ReplayCard gist={gist} />
+          ) : (
             <>
               {short ? (
                 <ShortGist

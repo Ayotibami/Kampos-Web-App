@@ -11,6 +11,8 @@ import { MediaImage } from "@/components/ui/MediaFrame";
 import { SHORT_TEXT, ExpandableText, MediaBlock } from "./GistMediaGrid";
 import { GistMediaOverlay } from "./GistMediaOverlay";
 import { PollBlock } from "./PollBlock";
+import { ReplayCard } from "@/components/replay/ReplayCard";
+import { parseReplay } from "@/lib/replay";
 import { CampusTag, MajorTag, LevelTag } from "./GistTags";
 import { ReactionButton } from "./ReactionButton";
 import { MobileReactionBadge } from "./MobileReactionBadge";
@@ -702,7 +704,9 @@ export const GistCard = memo(function GistCard({
           // out of its height, leaving it short of the footer for no reason.
           className={`h-full overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-brand-dark/10 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-brand-dark/20 pr-1 ${short ? "" : "pb-[80px]"}`}
         >
-          {hasMedia ? (
+          {parseReplay(gist.replay) ? (
+            <ReplayCard gist={gist} />
+          ) : hasMedia ? (
             <>
               {gist.gist_text?.trim() && (
                 <div ref={textWrapperRef}>

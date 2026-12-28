@@ -19,7 +19,7 @@ type TabId = "feed" | "video" | "profile";
 // generally (not just your own) — mirrors the "light" route list the
 // theme-init script in layout.tsx already keeps for the same reason.
 const RESERVED_TOP_LEVEL = new Set([
-  "feed", "spot", "settings", "villagepeople", "gist", "api",
+  "feed", "spot", "yearchecklist", "settings", "villagepeople", "gist", "api",
   "login", "signup", "signup-success", "verify-otp",
   "forgot-password", "reset-password", "setup-profile", "welcome",
 ]);

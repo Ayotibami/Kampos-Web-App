@@ -102,6 +102,7 @@ const RESERVED_AVITAGS = new Set([
   "ceo",
   "admin",
   "villagepeople",
+  "yearchecklist",
   "test",
 ]);
 

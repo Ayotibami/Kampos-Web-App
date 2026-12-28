@@ -328,7 +328,7 @@ function SwipeCard({
           read as a card. */}
       <div className="mx-auto flex h-full w-full max-w-[600px] flex-col overflow-hidden bg-surface dark:bg-surface-2">
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 pt-4 no-scrollbar sm:px-4">
-          <FeedGistCard gist={gist} onToggleComments={onToggleComments} />
+          <FeedGistCard gist={gist} onToggleComments={onToggleComments} replayFull />
 
           {!removed && (
             <div ref={commentsAnchorRef} className="mt-6 scroll-mt-4">
@@ -811,7 +811,7 @@ export function GistShareView({ context }: { context: GistContext }) {
           <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-[600px] px-4 py-4 sm:px-6">
-                <FeedGistCard gist={current} onToggleComments={handleToggleComments} />
+                <FeedGistCard gist={current} onToggleComments={handleToggleComments} replayFull />
               </div>
             </div>
             <div className="h-full w-[360px] shrink-0">

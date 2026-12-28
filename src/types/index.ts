@@ -170,6 +170,11 @@ export interface Gist {
    * (gist.repo.ts's redactIfAnonymous recurses into this), same as
    * is_anonymous's own doc above — nothing extra to hide here. */
   quoted_gist?: Gist | null;
+  /** Only present on a Kampos Replay gist (the year-end checklist) —
+   * which items the poster ticked. Absent/null on every ordinary gist, so
+   * every surface that renders gists just checks this first. The gist's
+   * photo of the year is its normal `media[0]`. See lib/replay.ts. */
+  replay?: { year: number; ticked: number[]; score: number } | null;
   [key: string]: unknown;
 }
 
