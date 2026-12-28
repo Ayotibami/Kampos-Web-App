@@ -153,7 +153,7 @@ export function ChecklistStep({
                         >
                           {item.emoji}
                         </span>
-                        <span className="min-w-0 flex-1 text-base font-extrabold text-ink">{item.label}</span>
+                        <span className="min-w-0 flex-1 text-[14.5px] font-extrabold text-ink">{item.label}</span>
                         <span
                           className={`rp-box relative flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] border-[2.5px] transition-colors ${
                             on ? "border-[#1d57c9] bg-[#1d57c9]" : "border-[#b9c9e8] bg-surface-2 dark:border-white/25"

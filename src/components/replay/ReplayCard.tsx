@@ -169,7 +169,7 @@ export function ReplayCard({ gist, variant = "feed" }: { gist: Gist; variant?: "
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#fffaea] text-[17px] dark:bg-white/10">
                   {item.emoji}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[15px] font-extrabold text-ink">{item.label}</span>
+                <span className="min-w-0 flex-1 truncate text-[14px] font-extrabold text-ink">{item.label}</span>
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand">{TICK}</span>
               </li>
             ))}
@@ -206,7 +206,7 @@ export function ReplayCard({ gist, variant = "feed" }: { gist: Gist; variant?: "
                         className="flex h-[46px] items-center gap-3 border-b border-line last:border-b-0"
                       >
                         <span className={`w-[30px] text-center text-[19px] ${on ? "" : "opacity-45"}`}>{item.emoji}</span>
-                        <span className={`flex-1 text-[15.5px] ${on ? "font-extrabold text-ink" : "font-bold text-muted"}`}>
+                        <span className={`flex-1 text-[14.5px] ${on ? "font-extrabold text-ink" : "font-bold text-muted"}`}>
                           {item.label}
                         </span>
                         <span

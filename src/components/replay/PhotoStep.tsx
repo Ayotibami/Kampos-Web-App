@@ -98,8 +98,7 @@ export function PhotoStep({
           <b className="bg-[linear-gradient(transparent_58%,#ffd45e_58%)] px-[3px] font-black">the moment</b> 📸
         </h1>
         <p className="mt-4 text-[15.5px] font-bold leading-[1.55] text-muted">
-          Drop the one picture that says {year} for you. It could be you, the W&apos;s, that random encounter, or anything
-          wey really stand out and you caught am on camera. We&apos;ll put it inside your Kampos Replay.
+          {`Drop the one picture that says ${year} for you. It could be you, the W's, that random encounter, or anything wey really stand out and you caught am on camera. We'll put it inside your Kampos Replay.`}
         </p>
 
         {!photo ? (
@@ -191,7 +190,7 @@ export function PhotoStep({
               </div>
             </div>
             <figcaption className="flex h-[58px] items-center justify-between text-base font-black text-brand-ink">
-              Kampos Replay {year} <span className="text-[13px] font-extrabold text-[#6e6d72]">my moment</span>
+              Kampos Replay {year}{" "}<span className="text-[13px] font-extrabold text-[#6e6d72]">my moment</span>
             </figcaption>
           </figure>
         )}
