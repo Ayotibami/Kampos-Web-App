@@ -40,6 +40,9 @@ export interface Account {
   /** Set on admin-triggered suspend (not self-deactivate/delete, which
    * don't carry one) — quoted back to the account owner. */
   account_status_reason?: string | null;
+  /** The profile this account activated last — used to pick the active profile
+   * after a fresh login (see lib/activeProfile.ts). Null/absent = no preference. */
+  last_active_avitag?: string | null;
   [key: string]: unknown;
 }
 

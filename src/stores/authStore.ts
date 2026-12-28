@@ -4,6 +4,7 @@ import axios from "axios";
 import type { AxiosRequestConfig } from "axios";
 import { api, apiErrorMessage, type ApiEnvelope } from "@/lib/api";
 import { isAdminRole } from "@/lib/roles";
+import { pickActiveProfile } from "@/lib/activeProfile";
 import { normalizeProfileType, type Account, type ProfileType } from "@/types";
 
 /**
@@ -247,11 +248,15 @@ export const useAuthStore = create<AuthState>()(
           // automatic, and it has to happen on every resolve (not just
           // once) so a transient failure here heals itself on next load
           // instead of getting stuck the same way again.
-          if (authState === "active" && !avitag && profiles[0]?.avitag) {
+          const profileToActivate =
+            authState === "active" && !avitag
+              ? pickActiveProfile(profiles, account?.last_active_avitag)
+              : undefined;
+          if (profileToActivate?.avitag) {
             try {
               const switchRes = await api.post<
                 ApiEnvelope<{ avitag: string; profileType: ProfileType }>
-              >("/auth/switch-profile", { avitag: profiles[0].avitag });
+              >("/auth/switch-profile", { avitag: profileToActivate.avitag });
               avitag = switchRes.data?.data?.avitag ?? null;
               profileType = normalizeProfileType(
                 switchRes.data?.data?.profileType,
