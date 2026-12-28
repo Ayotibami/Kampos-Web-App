@@ -105,10 +105,11 @@ export function ChecklistStep({
           </span>
         </h1>
         <p className="mt-[22px] font-nunito text-[15.5px] font-bold leading-[1.55] text-muted">
-          Oya, it&apos;s time to tell us what you did this {year} and replay it in your head, so you remember how
-          the year was: the little moments, the aura farming, the W&apos;s, and the time your crush snubbed you and you
-          could just scream &ldquo;Jehovah!&rdquo; But for we at Kampos, we just want to put the spotlight on you,
-          &apos;cause yeahhh, you really made the year amazing for us all.
+          Oya, tell us what you did this{" "}
+          {year}
+          {" "}and replay it in your head: the little moments, the aura farming, the W&apos;s, and the time your crush
+          snubbed you and you just wanted to scream &ldquo;Jehovah!&rdquo; For us at Kampos, we just want to put the
+          spotlight on you, &apos;cause yeahhh, you really made the year amazing for us all.
         </p>
         <p className="mt-3.5 font-nunito text-[15px] font-black text-ink">Tick what you did this year. No cap 😂</p>
 
