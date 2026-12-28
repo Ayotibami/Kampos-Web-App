@@ -123,16 +123,16 @@ export function ReplayOgImage({
           <div
             style={{
               display: "flex",
-              width: 42,
-              height: 42,
-              borderRadius: 13,
+              width: 50,
+              height: 50,
+              borderRadius: 15,
               background: "rgba(255,255,255,0.18)",
               alignItems: "center",
               justifyContent: "center",
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logoSrc} width={32} height={32} alt="" style={{ width: 32, height: 32 }} />
+            <img src={logoSrc} width={50} height={50} alt="" style={{ width: 50, height: 50 }} />
           </div>
           <div style={{ display: "flex", fontSize: 27, fontWeight: 800 }}>Kampos</div>
         </div>
@@ -150,7 +150,7 @@ export function ReplayOgImage({
             boxShadow: "0 24px 40px -14px rgba(0,0,0,0.6)",
           }}
         >
-          <div style={{ display: "flex", width: 164, height: 164, borderRadius: 9, overflow: "hidden", background: "#0e3e87" }}>
+          <div style={{ display: "flex", width: 164, height: 164, borderRadius: 9, overflow: "hidden", background: photoUrl ? "#ffffff" : "#0e3e87" }}>
             {photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photoUrl} width={164} height={164} style={{ width: 164, height: 164, objectFit: "cover" }} alt="" />
