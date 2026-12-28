@@ -42,20 +42,23 @@ export function ReplayFeedEntry({ withBanner = true }: { withBanner?: boolean })
     <Link
       href={REPLAY_PATH}
       data-testid="replay-banner"
-      className="mb-3 flex items-center gap-3 overflow-hidden rounded-3xl bg-[radial-gradient(80%_120%_at_100%_0%,rgba(11,176,255,0.55),rgba(11,176,255,0)_60%),linear-gradient(135deg,#0a49c2,#1f68d0)] px-4 py-3.5 font-nunito text-white shadow-[0_14px_26px_-16px_rgba(22,90,191,0.9)] transition active:scale-[0.985]"
+      className="relative mb-3 block overflow-hidden rounded-3xl bg-[#ffd45e] p-4 font-nunito text-[#0b2a6b] shadow-[0_14px_24px_-16px_rgba(180,130,0,0.9)] transition active:scale-[0.985]"
     >
-      <span
-        aria-hidden="true"
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-[26px]"
-      >
-        🎬
+      <span aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-[120px] w-[120px] rounded-full bg-[#165abf]/[0.12]" />
+      <span aria-hidden="true" className="pointer-events-none absolute -bottom-9 right-[50px] h-[70px] w-[70px] rounded-full bg-[#165abf]/[0.12]" />
+      <span className="relative block text-[12px] font-black tracking-[0.16em]">YEAR END</span>
+      <b className="relative mt-0.5 block text-[30px] font-black leading-none tracking-[-1px]">
+        Replay{" "}
+        <span className="bg-[linear-gradient(transparent_58%,#ffffff_58%)] px-[3px]">{win.year}</span>
+      </b>
+      <span className="relative mt-1.5 block max-w-[250px] text-[14px] font-extrabold leading-snug">
+        Wetin sup this year? Oya, let&apos;s replay it on Kampos.
       </span>
-      <span className="min-w-0 flex-1 leading-tight">
-        <b className="block text-[17px] font-black tracking-tight">Kampos Replay {win.year}</b>
-        <span className="text-[13.5px] font-bold text-white/85">Tick what you did this year and see your score. Closes in {win.daysUntilClose} {win.daysUntilClose === 1 ? "day" : "days"}.</span>
-      </span>
-      <span className="shrink-0 rounded-full bg-[#ffd45e] px-3.5 py-2 text-[13.5px] font-black text-[#0b2a6b]">
-        Tick mine
+      <span className="relative mt-3 flex items-center gap-2.5">
+        <span className="rounded-full bg-[#165abf] px-4 py-2.5 text-[14px] font-black text-white">Tick mine</span>
+        <span className="rounded-full bg-white/65 px-3 py-[7px] text-[13px] font-black">
+          {win.daysUntilClose} {win.daysUntilClose === 1 ? "day" : "days"} left
+        </span>
       </span>
     </Link>
   );
