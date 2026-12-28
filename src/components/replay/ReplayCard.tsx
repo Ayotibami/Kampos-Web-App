@@ -14,6 +14,7 @@ import {
   markReplayIntent,
   parseReplay,
   replayTier,
+  openingDateText,
 } from "@/lib/replay";
 import type { Gist } from "@/types";
 
@@ -243,6 +244,13 @@ export function ReplayCard({ gist, variant = "feed" }: { gist: Gist; variant?: "
               : `Tick your own ${win.year}`}{" "}
           {ARROW}
         </button>
+      )}
+
+      {/* Closed and signed in: no button, so say why instead of leaving a gap. */}
+      {!isOwn && isLoggedIn && variant === "full" && win?.phase === "closed" && (
+        <p data-testid="replay-closed-line" className="mt-3 text-center text-[13.5px] font-bold text-muted">
+          Replay opens again {openingDateText(win)}
+        </p>
       )}
     </div>
   );
