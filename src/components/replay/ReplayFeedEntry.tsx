@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/authStore";
 import { useReplayStore } from "@/stores/replayStore";
-import { REPLAY_PATH, REPLAY_YEAR, consumeReplayIntent } from "@/lib/replay";
+import { REPLAY_PATH, consumeReplayIntent } from "@/lib/replay";
 
 /**
  * The feed's own door into Kampos Replay. Two jobs, one fetch:
@@ -23,6 +23,7 @@ export function ReplayFeedEntry({ withBanner = true }: { withBanner?: boolean })
   const router = useRouter();
   const isActive = useAuthStore((s) => !!s.user && !!s.avitag);
   const status = useReplayStore((s) => s.status);
+  const win = useReplayStore((s) => s.win);
   const load = useReplayStore((s) => s.load);
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export function ReplayFeedEntry({ withBanner = true }: { withBanner?: boolean })
     void load();
   }, [isActive, load, router]);
 
-  if (!withBanner || !isActive || status !== "none") return null;
+  if (!withBanner || !isActive || status !== "none" || !win || win.phase !== "open") return null;
 
   return (
     <Link
@@ -50,8 +51,8 @@ export function ReplayFeedEntry({ withBanner = true }: { withBanner?: boolean })
         🎬
       </span>
       <span className="min-w-0 flex-1 leading-tight">
-        <b className="block text-[17px] font-black tracking-tight">Kampos Replay {REPLAY_YEAR}</b>
-        <span className="text-[13.5px] font-bold text-white/85">Tick what you did this year and see your score.</span>
+        <b className="block text-[17px] font-black tracking-tight">Kampos Replay {win.year}</b>
+        <span className="text-[13.5px] font-bold text-white/85">Tick what you did this year and see your score. Closes in {win.daysUntilClose} {win.daysUntilClose === 1 ? "day" : "days"}.</span>
       </span>
       <span className="shrink-0 rounded-full bg-[#ffd45e] px-3.5 py-2 text-[13.5px] font-black text-[#0b2a6b]">
         Tick mine

@@ -22,6 +22,7 @@ export function ReplayShareSheet({
   open,
   mode,
   gistId,
+  year,
   caption,
   onClose,
   onDone,
@@ -29,6 +30,7 @@ export function ReplayShareSheet({
   open: boolean;
   mode: "save" | "share";
   gistId: string;
+  year: number;
   /** Text that rides along when sharing. */
   caption: string;
   onClose: () => void;
@@ -69,7 +71,7 @@ export function ReplayShareSheet({
     const res = await fetch(replayImageUrl(gistId, theme, true), { cache: "no-store" });
     if (!res.ok) throw new Error("image");
     const blob = await res.blob();
-    return new File([blob], `kampos-replay-2026-${theme}.png`, { type: "image/png" });
+    return new File([blob], `kampos-replay-${year}-${theme}.png`, { type: "image/png" });
   }
 
   async function go() {

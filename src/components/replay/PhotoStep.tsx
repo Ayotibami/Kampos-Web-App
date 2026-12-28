@@ -20,9 +20,10 @@ export interface ReplayPhoto {
  * Step 2 — "Oya, show us the moment". One optional photo of the year:
  * choose from the gallery, take one, or drag one in. Shown as a tilted
  * polaroid with change/remove, and the bottom button reads "Skip and post"
- * until there's a photo, then "Post my 2026".
+ * until there's a photo, then "Post my <year>".
  */
 export function PhotoStep({
+  year,
   photo,
   onPhoto,
   onBack,
@@ -30,6 +31,7 @@ export function PhotoStep({
   posting,
   error,
 }: {
+  year: number;
   photo: ReplayPhoto | null;
   onPhoto: (photo: ReplayPhoto | null) => void;
   onBack: () => void;
@@ -96,7 +98,7 @@ export function PhotoStep({
           <b className="bg-[linear-gradient(transparent_58%,#ffd45e_58%)] px-[3px] font-black">the moment</b> 📸
         </h1>
         <p className="mt-4 text-[15.5px] font-bold leading-[1.55] text-muted">
-          Drop the one picture that says 2026 for you. It could be you, the W&apos;s, that random encounter, or anything
+          Drop the one picture that says {year} for you. It could be you, the W&apos;s, that random encounter, or anything
           wey really stand out and you caught am on camera. We&apos;ll put it inside your Kampos Replay.
         </p>
 
@@ -189,7 +191,7 @@ export function PhotoStep({
               </div>
             </div>
             <figcaption className="flex h-[58px] items-center justify-between text-base font-black text-brand-ink">
-              Kampos Replay 2026 <span className="text-[13px] font-extrabold text-[#6e6d72]">my moment</span>
+              Kampos Replay {year} <span className="text-[13px] font-extrabold text-[#6e6d72]">my moment</span>
             </figcaption>
           </figure>
         )}
@@ -244,7 +246,7 @@ export function PhotoStep({
                 Posting…
               </>
             ) : photo ? (
-              "Post my 2026"
+              `Post my ${year}`
             ) : (
               "Skip and post"
             )}

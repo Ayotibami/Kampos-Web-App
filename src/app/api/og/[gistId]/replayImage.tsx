@@ -1,5 +1,6 @@
 import { REPLAY_GROUPS, REPLAY_TOTAL, type ReplayData, replayTier } from "@/lib/replay";
 import { stripEmoji } from "@/lib/ogShared";
+import { replayYearTheme } from "@/lib/replayTheme";
 import type { Gist } from "@/types";
 
 /**
@@ -96,7 +97,8 @@ export function ReplayOgImage({
   /** The real Kampos mark (white bird) as a data URI. */
   logoSrc: string;
 }) {
-  const c = PALETTE[theme];
+  const yt = replayYearTheme(replay.year);
+  const c = { ...PALETTE[theme], ...yt[theme] } as (typeof PALETTE)[Theme];
   const ticked = new Set(replay.ticked);
   const tier = replayTier(replay.score);
   const name = stripEmoji(gist.first_name || gist.name || gist.avitag || "");
@@ -150,7 +152,7 @@ export function ReplayOgImage({
             boxShadow: "0 24px 40px -14px rgba(0,0,0,0.6)",
           }}
         >
-          <div style={{ display: "flex", width: 164, height: 164, borderRadius: 9, overflow: "hidden", background: photoUrl ? "#ffffff" : "#0e3e87" }}>
+          <div style={{ display: "flex", width: 164, height: 164, borderRadius: 9, overflow: "hidden", background: photoUrl ? "#ffffff" : yt.heroDeep }}>
             {photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photoUrl} width={164} height={164} style={{ width: 164, height: 164, objectFit: "cover" }} alt="" />
@@ -162,7 +164,7 @@ export function ReplayOgImage({
                   height: 164,
                   alignItems: "center",
                   justifyContent: "center",
-                  background: "linear-gradient(160deg, #0a49c2, #165abf)",
+                  background: `linear-gradient(160deg, ${yt.heroFrom}, ${yt.heroTo})`,
                   color: "#ffd45e",
                   fontSize: 76,
                   fontWeight: 800,

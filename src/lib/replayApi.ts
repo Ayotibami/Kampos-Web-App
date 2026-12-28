@@ -1,13 +1,16 @@
 import { api, apiErrorMessage, type ApiEnvelope } from "@/lib/api";
 import { useGistStore } from "@/stores/gistStore";
 import { shrinkImage } from "@/lib/imageShrink";
-import { REPLAY_GIST_TEXT, REPLAY_YEAR, parseReplay } from "@/lib/replay";
+import { replayGistText, parseReplay, type ReplayWindow } from "@/lib/replay";
 import type { Gist } from "@/types";
 
 /**
  * Backend contract for Kampos Replay (see KamposBackend — built next):
  *
- *   GET  /gists/replay/mine?year=2026
+ *   GET  /gists/replay/status
+ *        → { data: ReplayWindow }  public: is Replay open (Dec 1 to Jan 31,
+ *          Nigeria time) and which year, or how long until it opens.
+ *   GET  /gists/replay/mine?year=YYYY
  *        → { data: Gist | null }   the caller's own replay gist for that
  *          year, or null if they haven't posted one yet.
  *   POST /gists   { gist_text, replay: { year, ticked: number[] } }
@@ -19,8 +22,16 @@ import type { Gist } from "@/types";
  *   (null on ordinary gists).
  */
 
+/** Is Replay open right now, and for which year. */
+export async function fetchReplayStatus(): Promise<ReplayWindow> {
+  const res = await api.get<ApiEnvelope<ReplayWindow>>("/gists/replay/status");
+  const w = res.data?.data;
+  if (!w || (w.phase !== "open" && w.phase !== "closed")) throw new Error("bad replay status");
+  return w;
+}
+
 /** The viewer's own replay for the year, or null if they haven't made one. */
-export async function fetchMyReplay(year = REPLAY_YEAR): Promise<Gist | null> {
+export async function fetchMyReplay(year: number): Promise<Gist | null> {
   const res = await api.get<ApiEnvelope<Gist | null>>("/gists/replay/mine", {
     params: { year },
   });
@@ -31,7 +42,7 @@ export async function fetchMyReplay(year = REPLAY_YEAR): Promise<Gist | null> {
 export class ReplayPostError extends Error {
   /** "exists" = they already posted this year (a second device, a
    * double-tap that got through). "offline" = no connection. */
-  kind: "exists" | "offline" | "failed";
+  kind: "exists" | "offline" | "closed" | "failed";
   /** Set when the replay itself WAS created but only the photo failed —
    * the screen keeps going and offers a retry for just the photo. */
   gist?: Gist;
@@ -44,14 +55,14 @@ export class ReplayPostError extends Error {
 
 /** Creates the replay gist. Does NOT upload the photo — that's a separate
  * step (uploadReplayPhoto) so a photo failure can't lose the replay. */
-export async function createReplay(ticked: number[]): Promise<Gist> {
+export async function createReplay(year: number, ticked: number[]): Promise<Gist> {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     throw new ReplayPostError("offline", "Abeg connect to the internet to post your Replay.");
   }
   try {
     const gist = await useGistStore.getState().create({
-      gist_text: REPLAY_GIST_TEXT,
-      replay: { year: REPLAY_YEAR, ticked: [...ticked].sort((a, b) => a - b) },
+      gist_text: replayGistText(year),
+      replay: { year, ticked: [...ticked].sort((a, b) => a - b) },
     });
     if (!gist) throw new ReplayPostError("failed", "Could not post your Replay. Try again.");
     return gist;
@@ -59,7 +70,11 @@ export async function createReplay(ticked: number[]): Promise<Gist> {
     if (err instanceof ReplayPostError) throw err;
     const status = (err as { response?: { status?: number } })?.response?.status;
     if (status === 409) {
-      throw new ReplayPostError("exists", "You already posted your 2026 Replay.");
+      throw new ReplayPostError("exists", `You already posted your ${year} Replay.`);
+    }
+    const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
+    if (status === 403 && (code === "REPLAY_CLOSED" || code === "REPLAY_WRONG_YEAR")) {
+      throw new ReplayPostError("closed", "Kampos Replay just closed, so we could not post yours.");
     }
     throw new ReplayPostError("failed", apiErrorMessage(err, "Could not post your Replay. Try again."));
   }

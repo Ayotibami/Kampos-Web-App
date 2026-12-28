@@ -7,7 +7,6 @@ import {
   REPLAY_GROUPS,
   REPLAY_MIN_TICKS,
   REPLAY_TOTAL,
-  REPLAY_YEAR,
   replayTier,
 } from "@/lib/replay";
 import { celebrateTick, untickSound } from "./replayFx";
@@ -27,11 +26,14 @@ const CHECK = (
  * ring, the tier and the Continue button, which unlocks at five ticks.
  */
 export function ChecklistStep({
+  year,
   ticked,
   onToggle,
   onContinue,
   onBack,
 }: {
+  /** The Replay year that is open (the server decides). */
+  year: number;
   ticked: Set<number>;
   onToggle: (id: number) => void;
   onContinue: () => void;
@@ -99,11 +101,11 @@ export function ChecklistStep({
             <b className="bg-[linear-gradient(rgba(255,200,40,0.9),rgba(255,200,40,0.9))] bg-[length:100%_36%] bg-[position:0_92%] bg-no-repeat px-[3px] font-black">
               Replay
             </b>{" "}
-            {REPLAY_YEAR}
+            {year}
           </span>
         </h1>
         <p className="mt-[22px] font-nunito text-[15.5px] font-bold leading-[1.55] text-muted">
-          Oya, it&apos;s time to tell us what you did this {REPLAY_YEAR} and replay it in your head, so you remember how
+          Oya, it&apos;s time to tell us what you did this {year} and replay it in your head, so you remember how
           the year was: the little moments, the aura farming, the W&apos;s, and the time your crush snubbed you and you
           could just scream &ldquo;Jehovah!&rdquo; But for we at Kampos, we just want to put the spotlight on you,
           &apos;cause yeahhh, you really made the year amazing for us all.

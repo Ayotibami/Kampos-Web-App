@@ -72,12 +72,16 @@ export function ReplayCard({ gist, variant = "feed" }: { gist: Gist; variant?: "
   const isLoggedIn = useAuthStore((s) => !!s.user);
   const myStatus = useReplayStore((s) => s.status);
   const loadMine = useReplayStore((s) => s.load);
+  const win = useReplayStore((s) => s.win);
+  const loadWindow = useReplayStore((s) => s.loadWindow);
   const hasReplay = !!replay;
   // One shared answer to "have I made mine yet?" — decides whether the
   // button below says Tick your own or See your Replay.
   useEffect(() => {
-    if (hasReplay && isLoggedIn && viewerAvitag) void loadMine();
-  }, [hasReplay, isLoggedIn, viewerAvitag, loadMine]);
+    if (!hasReplay) return;
+    void loadWindow(); // everyone, guests too: is Replay open and for which year
+    if (isLoggedIn && viewerAvitag) void loadMine();
+  }, [hasReplay, isLoggedIn, viewerAvitag, loadMine, loadWindow]);
   if (!replay) return null;
   const iHaveMine = isLoggedIn && myStatus === "done";
 
@@ -92,6 +96,11 @@ export function ReplayCard({ gist, variant = "feed" }: { gist: Gist; variant?: "
   const makeOwn = () => {
     if (isLoggedIn) {
       router.push(REPLAY_PATH);
+      return;
+    }
+    if (win?.phase !== "open") {
+      // Replay is closed: just invite them in, no checklist to carry on to.
+      router.push("/signup");
       return;
     }
     // A stranger on a shared link: sign up first, then the feed carries them
@@ -217,7 +226,7 @@ export function ReplayCard({ gist, variant = "feed" }: { gist: Gist; variant?: "
         </div>
       )}
 
-      {!isOwn && (
+      {!isOwn && win && (win.phase === "open" || !isLoggedIn) && (
         <button
           type="button"
           onClick={(e) => {
@@ -227,7 +236,12 @@ export function ReplayCard({ gist, variant = "feed" }: { gist: Gist; variant?: "
           data-testid="replay-make-own"
           className="rp-glow mt-2.5 flex h-14 w-full items-center justify-center gap-2.5 rounded-[18px] bg-[linear-gradient(180deg,#1f68d0,#165abf)] text-[17.5px] font-black text-white transition active:scale-[0.97]"
         >
-          {iHaveMine ? `See your Replay ${replay.year}` : `Tick your own ${replay.year}`} {ARROW}
+          {win?.phase !== "open"
+            ? "Join Kampos"
+            : iHaveMine
+              ? `See your Replay ${win.year}`
+              : `Tick your own ${win.year}`}{" "}
+          {ARROW}
         </button>
       )}
     </div>

@@ -5,7 +5,7 @@ import { ReplayFlow } from "@/components/replay/ReplayFlow";
 import { ReplayGuestGate } from "@/components/replay/ReplayGuestGate";
 
 export const metadata: Metadata = {
-  title: "Kampos Replay 2026",
+  title: "Kampos Replay",
   description: "Tick what you did this year, share your Kampos Replay, and see who beats your score.",
 };
 

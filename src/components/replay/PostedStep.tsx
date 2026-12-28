@@ -92,7 +92,7 @@ export function PostedStep({
             {already ? "ALREADY DONE" : "POSTED"}
           </div>
           <h1 className="mt-1.5 text-[34px] font-black leading-[1.08] tracking-[-0.6px]" data-testid="replay-title">
-            {already ? "You already ticked your 2026." : "Your 2026 is live 🎉"}
+            {already ? `You already ticked your ${replay.year}.` : `Your ${replay.year} is live 🎉`}
           </h1>
           <p className="mt-2.5 max-w-[320px] text-[15.5px] font-bold leading-snug text-white/85">
             {already
@@ -107,7 +107,7 @@ export function PostedStep({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={photo} alt="Your photo of the year" className="h-full w-full object-cover" data-testid="replay-posted-photo" />
                 </div>
-                <figcaption className="flex h-[42px] items-center justify-start pl-1 text-[13px] font-black">Kampos Replay 2026</figcaption>
+                <figcaption className="flex h-[42px] items-center justify-start pl-1 text-[13px] font-black">Kampos Replay {replay.year}</figcaption>
               </figure>
               <Stamp score={replay.score} className="absolute -bottom-[50px] -right-[62px] h-[104px] w-[104px]" small />
             </div>
@@ -197,6 +197,7 @@ export function PostedStep({
         open={sheet !== null}
         mode={sheet ?? "save"}
         gistId={gist.gist_id}
+        year={replay.year}
         caption={`My ${replay.year} Kampos Replay: ${replay.score}/${REPLAY_TOTAL}. How many did you get?`}
         onClose={() => setSheet(null)}
         onDone={setToast}

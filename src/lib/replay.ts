@@ -10,15 +10,35 @@
  * The backend validates against the same 1..20 range (see MAX_ITEM_ID).
  */
 
-export const REPLAY_YEAR = 2026;
 /** Posting unlocks once at least this many items are ticked. */
 export const REPLAY_MIN_TICKS = 5;
 export const REPLAY_TOTAL = 20;
 export const REPLAY_PATH = "/yearchecklist";
-/** What the backend stores in gist_text for a replay gist — also what
- * anything that only knows about plain text (notifications, search, the
- * share caption) shows for one. */
-export const REPLAY_GIST_TEXT = `My ${REPLAY_YEAR} Kampos Replay`;
+/** What the backend stores in gist_text for a replay gist (it builds this
+ * itself from the year; kept in step here for the share caption). */
+export function replayGistText(year: number): string {
+  return `My ${year} Kampos Replay`;
+}
+
+/** The yearly window, as the backend reports it (GET /gists/replay/status).
+ * Open Dec 1 to Jan 31 Nigeria time; `year` is the Replay year that is open
+ * (or, when closed, the NEXT one to open). */
+export type ReplayWindow =
+  | { phase: "open"; year: number; closesAt: string; daysUntilClose: number }
+  | { phase: "closed"; year: number; lastYear: number; opensAt: string; daysUntilOpen: number };
+
+/** The year whose Replay is on screen: the open one, else the last one. */
+export function replayShownYear(w: ReplayWindow): number {
+  return w.phase === "open" ? w.year : w.lastYear;
+}
+
+export function daysWord(n: number): string {
+  return n === 1 ? "1 day" : `${n} days`;
+}
+
+export function openingDateText(w: Extract<ReplayWindow, { phase: "closed" }>): string {
+  return `December 1, ${w.year}`;
+}
 
 export interface ReplayItem {
   id: number;
@@ -109,7 +129,7 @@ export function parseReplay(raw: unknown): ReplayData | null {
   ).sort((a, b) => a - b);
   if (ids.length === 0) return null;
   const year = Number(r.year);
-  return { year: Number.isInteger(year) ? year : REPLAY_YEAR, ticked: ids, score: ids.length };
+  return { year: Number.isInteger(year) && year > 2000 ? year : new Date().getFullYear(), ticked: ids, score: ids.length };
 }
 
 /** The first `n` ticked items, in checklist order — what a feed card shows. */
@@ -121,7 +141,7 @@ export function firstTicked(replay: ReplayData, n: number): ReplayItem[] {
 }
 
 // ---- guest → signup → checklist hand-off ---------------------------------
-// A stranger who lands on a shared replay and taps "Tick my 2026" has to
+// A stranger who lands on a shared replay and taps "Tick my Replay" has to
 // sign up first, and signup always ends at /feed. This flag is how the feed
 // knows to carry them on to the checklist exactly once.
 const INTENT_KEY = "kampos-replay-intent";

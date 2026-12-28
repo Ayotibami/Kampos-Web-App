@@ -8,6 +8,7 @@ import { ReplayPostError, createReplay, uploadReplayPhoto } from "@/lib/replayAp
 import { ChecklistStep } from "./ChecklistStep";
 import { PhotoStep, type ReplayPhoto } from "./PhotoStep";
 import { PostedStep } from "./PostedStep";
+import { ReplayClosed } from "./ReplayClosed";
 import { disposeFx, initFx } from "./replayFx";
 import type { Gist } from "@/types";
 
@@ -50,6 +51,9 @@ export function ReplayFlow() {
   const router = useRouter();
   const status = useReplayStore((s) => s.status);
   const mine = useReplayStore((s) => s.mine);
+  const win = useReplayStore((s) => s.win);
+  // The Replay year that is open right now, or null while it is closed.
+  const openYear = win && win.phase === "open" ? win.year : null;
   const load = useReplayStore((s) => s.load);
   const setDone = useReplayStore((s) => s.setDone);
 
@@ -77,11 +81,13 @@ export function ReplayFlow() {
 
   // Already made one? Skip the form entirely.
   useEffect(() => {
-    if (status === "done" && mine && !posted) {
+    // Only while Replay is open; when it is closed they see the countdown
+    // first, with a button to their Replay.
+    if (status === "done" && mine && !posted && openYear !== null) {
       setPosted({ gist: mine, already: true, photoFailed: false });
       setStep("posted");
     }
-  }, [status, mine, posted]);
+  }, [status, mine, posted, openYear]);
 
   const toggle = useCallback((id: number) => {
     setTicked((prev) => {
@@ -94,12 +100,12 @@ export function ReplayFlow() {
   }, []);
 
   const post = useCallback(async () => {
-    if (postingRef.current) return; // a double-tap can't post twice
+    if (postingRef.current || openYear === null) return; // a double-tap can't post twice
     postingRef.current = true;
     setPosting(true);
     setPostError(null);
     try {
-      const gist = await createReplay([...ticked]);
+      const gist = await createReplay(openYear ?? 0, [...ticked]);
       let photoFailed = false;
       let finalGist = gist;
       const pick = photoRef.current;
@@ -120,6 +126,10 @@ export function ReplayFlow() {
         // Made one elsewhere (another tab or device) — show that one.
         await load({ force: true });
         setPostError(null);
+      } else if (err instanceof ReplayPostError && err.kind === "closed") {
+        // The window closed while they were ticking — show the closed screen.
+        await load({ force: true });
+        setPostError(null);
       } else {
         setPostError(err instanceof ReplayPostError ? err.message : "Could not post your Replay. Try again.");
       }
@@ -127,7 +137,7 @@ export function ReplayFlow() {
       postingRef.current = false;
       setPosting(false);
     }
-  }, [ticked, load, setDone]);
+  }, [ticked, openYear, load, setDone]);
 
   const retryPhoto = useCallback(async () => {
     const pick = photoRef.current;
@@ -171,6 +181,26 @@ export function ReplayFlow() {
     );
   }
 
+  // Replay is closed (Feb 1 to Nov 30) and they never made one: say when it
+  // opens again. If they DID make one, the effect above already moved them
+  // to their posted screen, so this only shows to people with nothing to see.
+  if (win && win.phase === "closed" && !(step === "posted" && posted)) {
+    return (
+      <ReplayClosed
+        win={win}
+        onClose={() => router.push("/feed")}
+        onSeeLast={
+          mine
+            ? () => {
+                setPosted({ gist: mine, already: true, photoFailed: false });
+                setStep("posted");
+              }
+            : undefined
+        }
+      />
+    );
+  }
+
   if (step === "posted" && posted) {
     return (
       <PostedStep
@@ -188,6 +218,7 @@ export function ReplayFlow() {
   if (step === "photo") {
     return (
       <PhotoStep
+        year={openYear ?? 0}
         photo={photo}
         onPhoto={setPhoto}
         onBack={() => setStep("checklist")}
@@ -200,6 +231,7 @@ export function ReplayFlow() {
 
   return (
     <ChecklistStep
+      year={openYear ?? 0}
       ticked={ticked}
       onToggle={toggle}
       onContinue={() => ticked.size >= REPLAY_MIN_TICKS && setStep("photo")}
