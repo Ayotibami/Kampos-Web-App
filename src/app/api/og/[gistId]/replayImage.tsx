@@ -1,4 +1,4 @@
-import { REPLAY_GROUPS, REPLAY_TOTAL, type ReplayData, replayTier } from "@/lib/replay";
+import { REPLAY_ITEMS, REPLAY_TOTAL, type ReplayData, replayTitle } from "@/lib/replay";
 import { stripEmoji } from "@/lib/ogShared";
 import { replayYearTheme } from "@/lib/replayTheme";
 import type { Gist } from "@/types";
@@ -100,7 +100,7 @@ export function ReplayOgImage({
   const yt = replayYearTheme(replay.year);
   const c = { ...PALETTE[theme], ...yt[theme] } as (typeof PALETTE)[Theme];
   const ticked = new Set(replay.ticked);
-  const tier = replayTier(replay.score);
+  const tier = replayTitle(replay.ticked);
   const name = stripEmoji(gist.first_name || gist.name || gist.avitag || "");
   const tags = [gist.campus_tag, gist.major_tag, gist.level ? `${gist.level}L` : null]
     .filter(Boolean)
@@ -223,8 +223,8 @@ export function ReplayOgImage({
               display: "flex",
               position: "absolute",
               bottom: -17,
-              left: 0,
-              right: 0,
+              left: -40,
+              right: -40,
               justifyContent: "center",
             }}
           >
@@ -237,6 +237,7 @@ export function ReplayOgImage({
                 background: "#ffd45e",
                 padding: "5px 18px",
                 borderRadius: 999,
+                whiteSpace: "nowrap",
               }}
             >
               {tier}
@@ -274,76 +275,55 @@ export function ReplayOgImage({
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: 18, marginTop: 14 }}>
-          {REPLAY_GROUPS.map((g) => {
-            const got = g.items.filter((i) => ticked.has(i.id)).length;
-            return (
-              <div key={g.key} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-                <div style={{ display: "flex", alignItems: "center", marginBottom: 6 }}>
-                  <div style={{ display: "flex", fontSize: 14, fontWeight: 800, letterSpacing: 2, color: c.groupTitle }}>{g.title}</div>
-                  <div style={{ display: "flex", fontSize: 14, fontWeight: 700, color: c.groupSub, marginLeft: 8 }}>{g.sub}</div>
+        <div style={{ display: "flex", gap: 18, marginTop: 16 }}>
+          {[REPLAY_ITEMS.slice(0, 10), REPLAY_ITEMS.slice(10)].map((col, ci) => (
+            <div key={ci} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+              {col.map((item) => {
+                const on = ticked.has(item.id);
+                return (
                   <div
+                    key={item.id}
                     style={{
                       display: "flex",
-                      marginLeft: "auto",
-                      fontSize: 13,
-                      fontWeight: 800,
-                      padding: "2px 10px",
-                      borderRadius: 999,
-                      background: c.countBg,
-                      color: c.countText,
+                      alignItems: "center",
+                      height: 38,
+                      marginBottom: 5,
+                      padding: "0 10px 0 13px",
+                      borderRadius: 11,
+                      background: on ? c.rowBg : c.rowOffBg,
+                      border: `1.5px ${on ? "solid" : "dashed"} ${on ? c.rowBorder : c.rowOffBorder}`,
                     }}
                   >
-                    {got}/{g.items.length}
-                  </div>
-                </div>
-                {g.items.map((item) => {
-                  const on = ticked.has(item.id);
-                  return (
                     <div
-                      key={item.id}
                       style={{
                         display: "flex",
-                        alignItems: "center",
-                        height: 35,
-                        marginBottom: 4,
-                        padding: "0 9px 0 12px",
-                        borderRadius: 11,
-                        background: on ? c.rowBg : c.rowOffBg,
-                        border: `1.5px ${on ? "solid" : "dashed"} ${on ? c.rowBorder : c.rowOffBorder}`,
+                        flex: 1,
+                        fontSize: 17,
+                        fontWeight: on ? 800 : 700,
+                        color: on ? c.rowText : c.rowOffText,
                       }}
                     >
-                      <div
-                        style={{
-                          display: "flex",
-                          flex: 1,
-                          fontSize: 16,
-                          fontWeight: on ? 800 : 700,
-                          color: on ? c.rowText : c.rowOffText,
-                        }}
-                      >
-                        {item.label}
-                      </div>
-                      <div
-                        style={{
-                          display: "flex",
-                          width: 21,
-                          height: 21,
-                          borderRadius: 7,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          background: on ? c.box : "transparent",
-                          border: on ? "none" : `2px solid ${c.boxOffBorder}`,
-                        }}
-                      >
-                        {on ? <Tick color={c.boxTick} size={14} /> : null}
-                      </div>
+                      {item.label}
                     </div>
-                  );
-                })}
-              </div>
-            );
-          })}
+                    <div
+                      style={{
+                        display: "flex",
+                        width: 22,
+                        height: 22,
+                        borderRadius: 7,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: on ? c.box : "transparent",
+                        border: on ? "none" : `2px solid ${c.boxOffBorder}`,
+                      }}
+                    >
+                      {on ? <Tick color={c.boxTick} size={15} /> : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "auto" }}>

@@ -2,7 +2,7 @@
  * Kampos Replay — the year-end "tick what you did this year" feature.
  *
  * Single source of truth for the checklist itself (ids, emoji, labels,
- * groups), the score tiers, and the little bits of shared logic every
+ * groups), the persona titles, and the little bits of shared logic every
  * surface needs (checklist page, feed card, shared page, share image).
  *
  * The ids are STORED on the gist (`replay.ticked`), so they are permanent:
@@ -43,11 +43,16 @@ export function openingDateText(w: Extract<ReplayWindow, { phase: "closed" }>): 
 export interface ReplayItem {
   id: number;
   emoji: string;
+  /** Short form: feed cards and the share image (about 24 characters max). */
   label: string;
+  /** The full confession line, shown on the checklist and the full replay. */
+  line: string;
 }
 
+export type ReplayGroupKey = "love" | "money" | "friends" | "hustle" | "chaos";
+
 export interface ReplayGroup {
-  key: "life" | "campus";
+  key: ReplayGroupKey;
   title: string;
   sub: string;
   items: ReplayItem[];
@@ -55,37 +60,58 @@ export interface ReplayGroup {
 
 export const REPLAY_GROUPS: ReplayGroup[] = [
   {
-    key: "life",
-    title: "LIFE",
-    sub: "Outside class",
+    key: "love",
+    title: "LOVE",
+    sub: "Matters of the heart",
     items: [
-      { id: 1, emoji: "🤝", label: "Made a new friend" },
-      { id: 2, emoji: "📚", label: "Read a new book" },
-      { id: 3, emoji: "💡", label: "Learnt a new skill" },
-      { id: 4, emoji: "💰", label: "Made my own money" },
-      { id: 5, emoji: "✈️", label: "Visited a new place" },
-      { id: 6, emoji: "🏋️", label: "Started exercising" },
-      { id: 7, emoji: "🍳", label: "Cooked a new dish" },
-      { id: 8, emoji: "🎯", label: "Smashed a goal" },
-      { id: 9, emoji: "❤️", label: "Helped a stranger" },
-      { id: 10, emoji: "🙏", label: "Stayed grateful" },
+      { id: 1, emoji: "💘", label: "Caught feelings", line: "I caught feelings for someone I said wasn't my type" },
+      { id: 2, emoji: "🔁", label: "Went back to my ex", line: "I went back to someone I publicly said I was done with" },
+      { id: 3, emoji: "👀", label: "Stalked a page", line: "I stalked someone's page until I knew their routine" },
+      { id: 4, emoji: "🧊", label: "Got friend-zoned", line: "I got friend-zoned by someone I actually liked" },
     ],
   },
   {
-    key: "campus",
-    title: "CAMPUS",
-    sub: "School things",
+    key: "money",
+    title: "MONEY",
+    sub: "Alerts and debts",
     items: [
-      { id: 11, emoji: "📖", label: "Got a fave course" },
-      { id: 12, emoji: "🅰️", label: "Scored an A" },
-      { id: 13, emoji: "🌙", label: "Did night class (TDB)" },
-      { id: 14, emoji: "⏰", label: "Missed an 8am class" },
-      { id: 15, emoji: "📝", label: "Hunted past questions" },
-      { id: 16, emoji: "🎤", label: "Presented in class" },
-      { id: 17, emoji: "🎉", label: "Attended a dept week" },
-      { id: 18, emoji: "🍛", label: "Tried caf jollof" },
-      { id: 19, emoji: "👥", label: "Joined a club" },
-      { id: 20, emoji: "😮‍💨", label: "Survived exam week" },
+      { id: 5, emoji: "💸", label: "Spent what I didn't have", line: "I spent money I didn't have on things I didn't need" },
+      { id: 6, emoji: "📵", label: "Dodged a debt call", line: "I borrowed money and started dodging the calls" },
+      { id: 7, emoji: "🎭", label: "Broke but acting rich", line: "I pretended to be okay while my account was fighting for its life" },
+      { id: 8, emoji: "🔔", label: "Alert that healed me", line: "I got an alert that changed my whole mood" },
+    ],
+  },
+  {
+    key: "friends",
+    title: "FRIENDS",
+    sub: "Your people",
+    items: [
+      { id: 9, emoji: "🗣️", label: "Friend was gossiping", line: "I found out a close friend was talking about me" },
+      { id: 10, emoji: "🙈", label: "Left someone on read", line: "I ignored someone's message because I had no energy" },
+      { id: 11, emoji: "🪦", label: "Let a friendship die", line: "I watched a friendship die and did nothing to save it" },
+      { id: 12, emoji: "🤝", label: "Befriended my enemy", line: "I became friends with someone I first disliked" },
+    ],
+  },
+  {
+    key: "hustle",
+    title: "HUSTLE",
+    sub: "Grind and school",
+    items: [
+      { id: 13, emoji: "🛑", label: "Quit a skill in 3 days", line: "I started a new skill, got hyped for 3 days, then dropped it" },
+      { id: 14, emoji: "💰", label: "Monetised a skill", line: "I made money from something I taught myself" },
+      { id: 15, emoji: "🙏", label: "Submitted on faith", line: "I submitted an assignment I barely understood" },
+      { id: 16, emoji: "🚀", label: "Got a big opportunity", line: "I got an opportunity I felt I wasn't qualified for" },
+    ],
+  },
+  {
+    key: "chaos",
+    title: "CHAOS",
+    sub: "Random life",
+    items: [
+      { id: 17, emoji: "📴", label: "Deleted an account", line: "I deactivated or deleted an account to rest from everybody" },
+      { id: 18, emoji: "🛋️", label: "Lied I was busy", line: "I lied that I was busy because I didn't want to go out" },
+      { id: 19, emoji: "🥊", label: "Won an imaginary fight", line: "I had a whole imaginary argument with someone and won" },
+      { id: 20, emoji: "🤐", label: "Can't tell my parents", line: "I did something I can't tell my parents" },
     ],
   },
 ];
@@ -103,14 +129,37 @@ export interface ReplayData {
   score: number;
 }
 
-export type ReplayTier = "Quiet year" | "Solid year" | "Big year" | "Legend";
+/** The title a Replay earns: the group you ticked most. A tie, or ticking
+ * nearly everything, makes you the Main Character. Worked out from the ticks
+ * themselves, so it needs nothing stored and fits every Replay, old or new. */
+export const REPLAY_PERSONAS: Record<ReplayGroupKey, string> = {
+  love: "Lover Boy/Girl",
+  money: "Financial Disaster",
+  friends: "Social Butterfly",
+  hustle: "Certified Hustler",
+  chaos: "Walking Red Flag",
+};
+export const REPLAY_MAIN_CHARACTER = "Main Character";
 
-export function replayTier(score: number): ReplayTier | "Let's go" {
-  if (score <= 0) return "Let's go";
-  if (score < 7) return "Quiet year";
-  if (score < 13) return "Solid year";
-  if (score < 18) return "Big year";
-  return "Legend";
+export function replayTitle(ticked: Iterable<number>): string {
+  const ids = new Set(ticked);
+  if (ids.size === 0) return "Let's go";
+  if (ids.size >= 18) return REPLAY_MAIN_CHARACTER;
+  let best: ReplayGroupKey | null = null;
+  let bestN = 0;
+  let tied = false;
+  for (const g of REPLAY_GROUPS) {
+    const n = g.items.filter((i) => ids.has(i.id)).length;
+    if (n > bestN) {
+      best = g.key;
+      bestN = n;
+      tied = false;
+    } else if (n === bestN && n > 0) {
+      tied = true;
+    }
+  }
+  if (!best || tied) return REPLAY_MAIN_CHARACTER;
+  return REPLAY_PERSONAS[best];
 }
 
 /** Cleans anything a gist's `replay` field might hold into a safe

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { mediaFit } from "@/lib/media";
-import { REPLAY_TOTAL, parseReplay, replayTier } from "@/lib/replay";
+import { REPLAY_TOTAL, parseReplay, replayTitle } from "@/lib/replay";
 import { celebratePosted } from "./replayFx";
 import { ReplayShareSheet } from "./ReplayShareSheet";
 import type { Gist } from "@/types";
@@ -54,7 +54,7 @@ export function PostedStep({
 
   const serverPhoto = gist.media?.find((m) => m.media_type !== "VIDEO")?.media_url;
   const photo = localPhotoUrl ?? (serverPhoto ? mediaFit(serverPhoto, 800) : null);
-  const tier = replayTier(replay.score);
+  const tier = replayTitle(replay.ticked);
   const link = typeof window !== "undefined" ? `${window.location.origin}/gist/${encodeURIComponent(gist.gist_id)}` : "";
 
   async function copyLink() {

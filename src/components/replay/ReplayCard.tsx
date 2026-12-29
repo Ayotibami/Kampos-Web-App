@@ -13,7 +13,7 @@ import {
   firstTicked,
   markReplayIntent,
   parseReplay,
-  replayTier,
+  replayTitle,
   openingDateText,
 } from "@/lib/replay";
 import type { Gist } from "@/types";
@@ -88,7 +88,7 @@ export function ReplayCard({ gist, variant = "feed" }: { gist: Gist; variant?: "
 
   const isOwn = !!viewerAvitag && gist.avitag === viewerAvitag;
   const photo = gist.media?.find((m) => m.media_type !== "VIDEO") ?? null;
-  const tier = replayTier(replay.score);
+  const tier = replayTitle(replay.ticked);
   const ticked = new Set(replay.ticked);
   const shown = firstTicked(replay, FEED_ROWS);
   const more = Math.max(0, replay.score - shown.length);
@@ -203,11 +203,11 @@ export function ReplayCard({ gist, variant = "feed" }: { gist: Gist; variant?: "
                       <li
                         key={item.id}
                         data-on={on ? "1" : "0"}
-                        className="flex h-[46px] items-center gap-3 border-b border-line last:border-b-0"
+                        className="flex min-h-[46px] items-center gap-3 border-b border-line py-1.5 last:border-b-0"
                       >
                         <span className={`w-[30px] text-center text-[19px] ${on ? "" : "opacity-45"}`}>{item.emoji}</span>
-                        <span className={`flex-1 text-[14.5px] ${on ? "font-extrabold text-ink" : "font-bold text-muted"}`}>
-                          {item.label}
+                        <span className={`flex-1 text-[14.5px] leading-snug ${on ? "font-extrabold text-ink" : "font-bold text-muted"}`}>
+                          {item.line}
                         </span>
                         <span
                           className={`flex h-6 w-6 items-center justify-center rounded-lg ${

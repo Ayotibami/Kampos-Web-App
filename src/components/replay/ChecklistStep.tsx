@@ -7,7 +7,7 @@ import {
   REPLAY_GROUPS,
   REPLAY_MIN_TICKS,
   REPLAY_TOTAL,
-  replayTier,
+  replayTitle,
 } from "@/lib/replay";
 import { celebrateTick, untickSound } from "./replayFx";
 import { ReplayTopBar } from "./ReplayTopBar";
@@ -48,7 +48,7 @@ export function ChecklistStep({
 
   const count = ticked.size;
   const can = count >= REPLAY_MIN_TICKS;
-  const tier = replayTier(count);
+  const tier = replayTitle(ticked);
 
   const handleRow = (e: React.MouseEvent<HTMLButtonElement>, id: number, emoji: string) => {
     const row = e.currentTarget;
@@ -139,7 +139,7 @@ export function ChecklistStep({
                         data-on={on ? "1" : "0"}
                         aria-pressed={on}
                         onClick={(e) => handleRow(e, item.id, item.emoji)}
-                        className={`rp-row relative flex h-[62px] w-full items-center gap-3 rounded-[19px] border-[1.5px] px-3.5 pl-[11px] text-left font-nunito transition-[transform,box-shadow] duration-200 active:scale-[0.98] ${
+                        className={`rp-row relative flex min-h-[62px] w-full items-center gap-3 rounded-[19px] border-[1.5px] py-2 px-3.5 pl-[11px] text-left font-nunito transition-[transform,box-shadow] duration-200 active:scale-[0.98] ${
                           on
                             ? "border-[#ffd45e] bg-[#fffaea] shadow-[0_0_0_1px_#ffd45e,0_12px_22px_-14px_rgba(255,170,0,0.7)] dark:bg-[#2a2410]"
                             : "border-line bg-surface-2 shadow-[0_8px_16px_-12px_rgba(22,90,191,0.45)]"
@@ -153,7 +153,7 @@ export function ChecklistStep({
                         >
                           {item.emoji}
                         </span>
-                        <span className="min-w-0 flex-1 text-[14.5px] font-extrabold text-ink">{item.label}</span>
+                        <span className="min-w-0 flex-1 text-[14.5px] font-extrabold leading-snug text-ink">{item.line}</span>
                         <span
                           className={`rp-box relative flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] border-[2.5px] transition-colors ${
                             on ? "border-[#1d57c9] bg-[#1d57c9]" : "border-[#b9c9e8] bg-surface-2 dark:border-white/25"
