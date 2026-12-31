@@ -19,6 +19,7 @@ export function buildUserSearchQuery(filters: UserSearchFilters): string {
   if (filters.role) params.set("role", filters.role);
   if (filters.account_status) params.set("account_status", filters.account_status);
   if (filters.no_profile) params.set("no_profile", "true");
+  if (filters.auth_provider) params.set("auth_provider", filters.auth_provider);
   params.set("limit", String(filters.limit ?? 20));
   params.set("offset", String(filters.offset ?? 0));
   return params.toString();

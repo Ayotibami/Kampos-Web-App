@@ -37,6 +37,8 @@ export interface AccountSearchRow {
   created_at?: string;
   last_login?: string | null;
   is_otp_verified?: boolean;
+  /** How they signed up: EMAIL / GOOGLE / FACEBOOK / APPLE. */
+  auth_provider?: "EMAIL" | "GOOGLE" | "FACEBOOK" | "APPLE";
   profile_count?: number;
   [key: string]: unknown;
 }
@@ -54,6 +56,8 @@ export interface UserSearchFilters {
   /** "only accounts with zero profiles" toggle — omitted/false applies no
    * restriction, there's no reason to ever filter FOR having a profile. */
   no_profile?: boolean;
+  /** Only accounts that signed up with this method ("" = any). */
+  auth_provider?: "EMAIL" | "GOOGLE" | "FACEBOOK" | "APPLE" | "";
   limit?: number;
   offset?: number;
 }
@@ -103,6 +107,8 @@ export interface AccountProfileRow {
 export interface AccountDetailRow {
   account_id: string;
   email: string;
+  /** How they signed up: EMAIL / GOOGLE / FACEBOOK / APPLE. */
+  auth_provider?: "EMAIL" | "GOOGLE" | "FACEBOOK" | "APPLE";
   role: "user" | "idiot" | "king";
   account_status?: "ACTIVE" | "DEACTIVATED" | "SUSPENDED" | "DELETED";
   /** Set on admin-triggered suspend — quoted back to the owner in the

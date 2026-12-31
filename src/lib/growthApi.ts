@@ -478,6 +478,20 @@ export async function getSignupsBySource(range: DateRange): Promise<SignupsBySou
   return res.data.data;
 }
 
+export interface SignupsByMethodRow {
+  /** EMAIL, GOOGLE, FACEBOOK or APPLE */
+  method: string;
+  count: number;
+}
+export interface SignupsByMethod {
+  range: DateRange;
+  data: SignupsByMethodRow[];
+}
+export async function getSignupsByMethod(range: DateRange): Promise<SignupsByMethod> {
+  const res = await api.get(`/idiot/stats/signups-by-method?${qs(range)}`);
+  return res.data.data;
+}
+
 /** % change of `current` vs `previous`, for StatCard's `change` prop — null
  * when previous was 0 and current isn't (an undefined "+infinity%" rather
  * than a real percentage), 0 when both are 0. */

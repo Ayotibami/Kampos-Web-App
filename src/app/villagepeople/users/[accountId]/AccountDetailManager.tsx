@@ -16,6 +16,7 @@ import { apiErrorMessage } from "@/lib/api";
 import { useReferenceStore } from "@/stores/referenceStore";
 import { useUserManagementStore } from "@/stores/userManagementStore";
 import type { AccountDetail } from "@/lib/serverUsers";
+import { providerLabel } from "@/lib/authProvider";
 import type { ProfileType } from "@/types";
 import { EditEmailModal } from "./EditEmailModal";
 
@@ -346,7 +347,7 @@ export function AccountDetailManager({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 border-t border-line/70 pt-4 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 border-t border-line/70 pt-4 sm:grid-cols-5">
             <div>
               <p className="font-nunito text-xs text-muted">Role</p>
               <p className="mt-0.5 font-nunito text-sm font-semibold text-ink">{account.role}</p>
@@ -361,6 +362,12 @@ export function AccountDetailManager({
               <p className="font-nunito text-xs text-muted">Last login</p>
               <p className="mt-0.5 font-nunito text-sm font-semibold text-ink">
                 {account.last_login ? friendlyDateTime(account.last_login) : "—"}
+              </p>
+            </div>
+            <div data-testid="signed-up-with">
+              <p className="font-nunito text-xs text-muted">Signed up with</p>
+              <p className="mt-0.5 font-nunito text-sm font-semibold text-ink">
+                {providerLabel(account.auth_provider)}
               </p>
             </div>
             <div>

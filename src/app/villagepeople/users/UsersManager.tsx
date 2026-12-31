@@ -9,6 +9,7 @@ import { ErrorModal } from "@/components/ui/FeedbackModal";
 import { Search, Plus } from "@/components/ui/icons";
 import { apiErrorMessage } from "@/lib/api";
 import { friendlyDateTime } from "@/lib/format";
+import { providerLabel } from "@/lib/authProvider";
 import { useUserManagementStore, type AccountSearchRow, type UserSearchFilters } from "@/stores/userManagementStore";
 import { CreateAccountModal } from "./CreateAccountModal";
 
@@ -20,6 +21,14 @@ const ROLE_OPTIONS: { value: UserSearchFilters["role"] & string; label: string }
   { value: "user", label: "User" },
   { value: "idiot", label: "Idiot" },
   { value: "king", label: "King" },
+];
+
+const PROVIDER_OPTIONS: { value: UserSearchFilters["auth_provider"] & string; label: string }[] = [
+  { value: "", label: "All sign-up methods" },
+  { value: "EMAIL", label: "Email" },
+  { value: "GOOGLE", label: "Google" },
+  { value: "FACEBOOK", label: "Facebook" },
+  { value: "APPLE", label: "Apple" },
 ];
 
 const STATUS_OPTIONS: { value: UserSearchFilters["account_status"] & string; label: string }[] = [
@@ -35,6 +44,12 @@ function statusColor(status?: string): string {
   if (status === "DEACTIVATED" || status === "SUSPENDED") return "text-warning";
   if (status === "DELETED") return "text-danger";
   return "text-muted";
+}
+
+/** Google/Facebook/Apple get a coloured pill so they stand out at a glance;
+ * plain email (the default, most common) stays quiet. */
+function providerPillClass(provider?: string): string {
+  return provider && provider !== "EMAIL" ? "bg-success/10 text-success" : "bg-line/20 text-muted";
 }
 
 function roleColor(role?: string): string {
@@ -74,6 +89,7 @@ export function UsersManager({ initialRows }: { initialRows: AccountSearchRow[] 
   const [role, setRole] = useState<UserSearchFilters["role"] & string>("");
   const [accountStatus, setAccountStatus] = useState<UserSearchFilters["account_status"] & string>("");
   const [noProfile, setNoProfile] = useState(false);
+  const [authProvider, setAuthProvider] = useState<UserSearchFilters["auth_provider"] & string>("");
   const [searching, setSearching] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(initialRows.length >= PAGE_SIZE);
@@ -94,20 +110,27 @@ export function UsersManager({ initialRows }: { initialRows: AccountSearchRow[] 
     role: role || undefined,
     account_status: accountStatus || undefined,
     no_profile: noProfile || undefined,
+    auth_provider: authProvider || undefined,
   });
 
   // A fresh search — filter changed, or "load more" needs a first page to
   // continue from. Always starts at offset 0 and REPLACES the list.
+  // Counts searches so an older, slower answer can never overwrite a newer
+  // one (two quick filter changes, or a typed search finishing after a filter).
+  const searchGenRef = useRef(0);
   const runSearch = async (filters: UserSearchFilters) => {
+    const gen = ++searchGenRef.current;
     setSearching(true);
     try {
       const results = await searchUsers({ ...filters, limit: PAGE_SIZE, offset: 0 });
+      if (gen !== searchGenRef.current) return;
       setRows(results);
       setHasMore(results.length >= PAGE_SIZE);
     } catch (err) {
+      if (gen !== searchGenRef.current) return;
       fail(apiErrorMessage(err, "Failed to search users"));
     } finally {
-      setSearching(false);
+      if (gen === searchGenRef.current) setSearching(false);
     }
   };
 
@@ -127,7 +150,7 @@ export function UsersManager({ initialRows }: { initialRows: AccountSearchRow[] 
       setLoadingMore(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadingMore, searching, hasMore, rows.length, searchUsers, role, accountStatus, noProfile]);
+  }, [loadingMore, searching, hasMore, rows.length, searchUsers, role, accountStatus, noProfile, authProvider]);
 
   // Same sentinel + rootMargin pattern as ProfileView.tsx's own gist list —
   // fires a bit before the sentinel is actually on screen so the next batch
@@ -151,9 +174,18 @@ export function UsersManager({ initialRows }: { initialRows: AccountSearchRow[] 
   // free-typed text, so there's nothing to debounce). Every filter change
   // starts a fresh search (replaces the list, resets hasMore).
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The text the list was last searched with. The page arrives with its first
+  // results already loaded by the server (searched with ""), so this effect
+  // only searches when the typed text really differs from that — it used to
+  // fire 400ms after opening, unfiltered, and could land on top of a filter
+  // someone had picked in the meantime. (Comparing text, rather than "skip the
+  // first run", also holds up under React's double-run of effects in dev.)
+  const lastSearchedTextRef = useRef("");
   useEffect(() => {
+    if (searchInput.trim() === lastSearchedTextRef.current) return;
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
+      lastSearchedTextRef.current = searchInput.trim();
       void runSearch(currentFilters());
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(debounceRef.current);
@@ -165,6 +197,7 @@ export function UsersManager({ initialRows }: { initialRows: AccountSearchRow[] 
       role: UserSearchFilters["role"] & string;
       status: UserSearchFilters["account_status"] & string;
       noProfile: boolean;
+      provider: UserSearchFilters["auth_provider"] & string;
     }>,
   ) => {
     const filters: UserSearchFilters = {
@@ -172,10 +205,15 @@ export function UsersManager({ initialRows }: { initialRows: AccountSearchRow[] 
       role: (next.role ?? role) || undefined,
       account_status: (next.status ?? accountStatus) || undefined,
       no_profile: (next.noProfile ?? noProfile) || undefined,
+      auth_provider: (next.provider ?? authProvider) || undefined,
     };
     if (next.role !== undefined) setRole(next.role);
     if (next.status !== undefined) setAccountStatus(next.status);
     if (next.noProfile !== undefined) setNoProfile(next.noProfile);
+    if (next.provider !== undefined) setAuthProvider(next.provider);
+    // A typed search still waiting out its pause is superseded by this one.
+    clearTimeout(debounceRef.current);
+    lastSearchedTextRef.current = searchInput.trim();
     void runSearch(filters);
   };
 
@@ -245,6 +283,18 @@ export function UsersManager({ initialRows }: { initialRows: AccountSearchRow[] 
               ))}
             </select>
 
+            <select
+              value={authProvider}
+              onChange={(e) => handleFilterChange({ provider: e.target.value as UserSearchFilters["auth_provider"] & string })}
+              className="w-full min-w-0 rounded-2xl border border-line bg-surface-2 px-4 py-2.5 font-nunito text-sm text-ink outline-none focus:border-brand sm:w-auto"
+            >
+              {PROVIDER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
             <label className="flex items-center gap-2 rounded-2xl border border-line bg-surface-2 px-4 py-2.5 font-nunito text-sm text-ink">
               <input
                 type="checkbox"
@@ -284,6 +334,12 @@ export function UsersManager({ initialRows }: { initialRows: AccountSearchRow[] 
                         {row.created_at && ` · Joined ${friendlyDateTime(row.created_at)}`}
                       </p>
                     </div>
+                    <span
+                      data-testid="provider-pill"
+                      className={`hidden shrink-0 rounded-full px-2.5 py-0.5 font-nunito text-[11px] font-bold sm:inline-block ${providerPillClass(row.auth_provider)}`}
+                    >
+                      {providerLabel(row.auth_provider)}
+                    </span>
                     <span
                       className={`hidden shrink-0 rounded-full px-2.5 py-0.5 font-nunito text-[11px] font-bold sm:inline-block ${roleColor(row.role)}`}
                     >

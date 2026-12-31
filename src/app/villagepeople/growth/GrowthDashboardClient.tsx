@@ -10,12 +10,15 @@ import {
   getDayNRetention,
   getEngagementMix,
   getSignupsBySource,
+  getSignupsByMethod,
   pctChange,
   apiErrorMessage,
   type DaySeriesPoint,
   type EngagementMix,
   type SignupsBySourceRow,
+  type SignupsByMethodRow,
 } from "@/lib/growthApi";
+import { providerLabel } from "@/lib/authProvider";
 import { computeRange, type DateRange } from "@/lib/growthRange";
 import { GrowthControls, type GrowthControlsValue } from "@/components/villagepeople/GrowthControls";
 import { StatCard } from "../HqDashboard";
@@ -141,6 +144,7 @@ export function GrowthDashboardClient() {
   const [day7Retention, setDay7Retention] = useState<number | null>(null);
   const [engagementMix, setEngagementMix] = useState<EngagementMix | null>(null);
   const [signupsBySource, setSignupsBySource] = useState<SignupsBySourceRow[]>([]);
+  const [signupsByMethod, setSignupsByMethod] = useState<SignupsByMethodRow[]>([]);
 
   // Bumped on every load() call so a slower, now-stale call (e.g. a wide
   // "All time" fetch outlived by a quick follow-up "7d" click) can tell it's
@@ -154,7 +158,7 @@ export function GrowthDashboardClient() {
     setLoading(true);
     setError(null);
     try {
-      const [dauEnv, mauRes, signupsEnv, postsEnv, retention7, engagementMixRes, signupsBySourceRes] = await Promise.all([
+      const [dauEnv, mauRes, signupsEnv, postsEnv, retention7, engagementMixRes, signupsBySourceRes, signupsByMethodRes] = await Promise.all([
         getDauSeries(range, controls.compare),
         getMau(range.to, controls.compare),
         getSignupsSeries(range, controls.compare),
@@ -162,6 +166,7 @@ export function GrowthDashboardClient() {
         getDayNRetention(7),
         getEngagementMix(range),
         getSignupsBySource(range),
+        getSignupsByMethod(range),
       ]);
       if (gen !== loadGenRef.current) return;
       setDau({ current: dauEnv.current, previous: dauEnv.previous });
@@ -171,6 +176,7 @@ export function GrowthDashboardClient() {
       setDay7Retention(retention7.pct);
       setEngagementMix(engagementMixRes);
       setSignupsBySource(signupsBySourceRes.data);
+      setSignupsByMethod(signupsByMethodRes.data);
 
       // Fixed 7-day posts/day average, independent of the page's own range
       // control — "posts/day (7-day avg)" is always a trailing-7-day number
@@ -371,6 +377,22 @@ export function GrowthDashboardClient() {
             segments={signupsBySource.map((row, i) => ({
               key: row.source,
               label: row.source,
+              color: SOURCE_PALETTE[i % SOURCE_PALETTE.length],
+              value: row.count,
+            }))}
+          />
+        ) : (
+          <p className="font-nunito text-xs text-faint">No signups recorded in this range yet.</p>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-line/70 p-4" data-testid="signups-by-method">
+        <p className="mb-2 font-nunito text-xs font-semibold text-muted">Signups by method</p>
+        {signupsByMethod.length > 0 ? (
+          <BreakdownBar
+            segments={signupsByMethod.map((row, i) => ({
+              key: row.method,
+              label: providerLabel(row.method),
               color: SOURCE_PALETTE[i % SOURCE_PALETTE.length],
               value: row.count,
             }))}
