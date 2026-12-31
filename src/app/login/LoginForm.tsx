@@ -11,6 +11,7 @@ import { LinkText } from "@/components/ui/LinkText";
 import { ErrorModal, ConfirmModal } from "@/components/ui/FeedbackModal";
 import { useAuthStore } from "@/stores/authStore";
 import { destinationFor } from "@/lib/authGate";
+import { hardNavigate } from "@/lib/hardNavigate";
 import { sanitizeInput, validateEmail } from "@/lib/validation";
 import { apiErrorMessage } from "@/lib/api";
 import { GoogleSignIn, GoogleTerms } from "@/components/auth/GoogleSignIn";
@@ -43,6 +44,9 @@ export function LoginForm() {
   // copy into that message, no separate UI needed for those two).
   const [showReactivatePrompt, setShowReactivatePrompt] = useState(false);
   const [reactivating, setReactivating] = useState(false);
+  // True from the moment login succeeds until the next page has loaded, so
+  // the button doesn't flick back to "Log in" while the browser switches pages.
+  const [navigating, setNavigating] = useState(false);
 
   // Same "only flag it once the user has left the field" pattern
   // SignupForm.tsx's own email field already uses — see its comment.
@@ -72,7 +76,9 @@ export function LoginForm() {
 
     try {
       const state = await login({ email: cleanEmail, password: cleanPassword });
-      router.replace(destinationFor(state));
+      setNavigating(true);
+      // Fresh page load, not router.replace — see hardNavigate.ts for why.
+      hardNavigate(destinationFor(state));
     } catch (err) {
       if (loginErrorCode(err) === "ACCOUNT_DEACTIVATED") {
         setShowReactivatePrompt(true);
@@ -87,7 +93,8 @@ export function LoginForm() {
     try {
       const state = await reactivateAccount(sanitizeInput(email), sanitizeInput(password));
       setShowReactivatePrompt(false);
-      router.replace(destinationFor(state));
+      setNavigating(true);
+      hardNavigate(destinationFor(state));
     } catch (err) {
       setReactivating(false);
       setShowReactivatePrompt(false);
@@ -171,8 +178,8 @@ export function LoginForm() {
         <div className="space-y-5">
           <Button
             onClick={handleLogin}
-            loading={loading}
-            disabled={!email || !password || loading}
+            loading={loading || navigating}
+            disabled={!email || !password || loading || navigating}
           >
             Log in
           </Button>

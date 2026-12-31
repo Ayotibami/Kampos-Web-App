@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { ErrorModal, ConfirmModal } from "@/components/ui/FeedbackModal";
 import { useAuthStore } from "@/stores/authStore";
 import { destinationFor } from "@/lib/authGate";
+import { hardNavigate } from "@/lib/hardNavigate";
 import { apiErrorMessage } from "@/lib/api";
 import axios from "axios";
 import {
@@ -15,7 +15,6 @@ import {
   renderGoogleButton,
   setGoogleCredentialHandler,
 } from "@/lib/googleAuth";
-import { notifyAuthToast } from "@/components/auth/AuthToast";
 import { env } from "@/lib/env";
 
 type Mode = "login" | "signup";
@@ -33,7 +32,6 @@ function errorCode(err: unknown): string | undefined {
  * (Google already verified the email, so there's no OTP step).
  */
 export function GoogleSignIn({ mode, disabled }: { mode: Mode; disabled?: boolean }) {
-  const router = useRouter();
   const googleLogin = useAuthStore((s) => s.googleLogin);
   const holderRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("loading");
@@ -46,11 +44,11 @@ export function GoogleSignIn({ mode, disabled }: { mode: Mode; disabled?: boolea
 
   const finish = useCallback(
     async (token: string, reactivate: boolean) => {
-      const { state, isNew } = await googleLogin(token, { reactivate });
-      if (isNew) notifyAuthToast("signup");
-      router.replace(destinationFor(state));
+      const { state } = await googleLogin(token, { reactivate });
+      // Fresh page load, not router.replace — see hardNavigate.ts for why.
+      hardNavigate(destinationFor(state));
     },
-    [googleLogin, router],
+    [googleLogin],
   );
 
   const onCredential = useCallback(

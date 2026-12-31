@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/Modal";
 import { ErrorModal, SuccessModal, ConfirmModal } from "@/components/ui/FeedbackModal";
 import { AlertTriangle, Camera, DeleteIconFill, Plus, Lock, EditIconFill } from "@/components/ui/icons";
 import { api, apiErrorMessage } from "@/lib/api";
+import { hardNavigate } from "@/lib/hardNavigate";
 import { validateName } from "@/lib/validation";
 import { LIMITS } from "@/lib/brand";
 import { monthYear } from "@/lib/format";
@@ -383,7 +384,7 @@ export function ProfileSettingsForm() {
     try {
       await deactivateProfile(profileType, avitag);
       await logout();
-      router.replace("/login");
+      hardNavigate("/login");
     } catch (err) {
       setDeactivating(false);
       setShowDeactivateConfirm(false);
@@ -398,7 +399,7 @@ export function ProfileSettingsForm() {
     try {
       await deleteProfileAction(profileType, avitag);
       await logout();
-      router.replace("/login");
+      hardNavigate("/login");
     } catch (err) {
       setDeletingProfile(false);
       setShowDeleteConfirm(false);

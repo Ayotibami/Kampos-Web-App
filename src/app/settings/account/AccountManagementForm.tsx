@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { SettingsPageShell } from "@/components/settings/SettingsPageShell";
 import { TextInput } from "@/components/ui/TextInput";
 import { Button } from "@/components/ui/Button";
@@ -11,11 +10,11 @@ import { SoundToggle } from "@/components/ui/SoundToggle";
 import { PasswordChecklist, isPasswordValid } from "@/components/ui/PasswordChecklist";
 import { validatePassword, passwordsMatch, sanitizeInput } from "@/lib/validation";
 import { apiErrorMessage } from "@/lib/api";
+import { hardNavigate } from "@/lib/hardNavigate";
 import { monthYear } from "@/lib/format";
 import { useAuthStore } from "@/stores/authStore";
 
 export function AccountManagementForm() {
-  const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const resolveAuthState = useAuthStore((s) => s.resolveAuthState);
   const changePassword = useAuthStore((s) => s.changePassword);
@@ -87,7 +86,7 @@ export function AccountManagementForm() {
     setDeactivating(true);
     try {
       await deactivateAccount();
-      router.replace("/login");
+      hardNavigate("/login");
     } catch (err) {
       setDeactivating(false);
       setShowDeactivateConfirm(false);
@@ -99,7 +98,7 @@ export function AccountManagementForm() {
     setDeleting(true);
     try {
       await deleteMyAccount();
-      router.replace("/login");
+      hardNavigate("/login");
     } catch (err) {
       setDeleting(false);
       setShowDeleteConfirm(false);
