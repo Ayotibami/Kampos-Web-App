@@ -13,6 +13,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { destinationFor } from "@/lib/authGate";
 import { sanitizeInput, validateEmail } from "@/lib/validation";
 import { apiErrorMessage } from "@/lib/api";
+import { GoogleSignIn, GoogleTerms } from "@/components/auth/GoogleSignIn";
 
 /** `code` (ACCOUNT_SUSPENDED/ACCOUNT_DELETED/ACCOUNT_DEACTIVATED, see
  * KamposBackend's auth.service.ts blockedAccountError) — only login's own
@@ -120,6 +121,8 @@ export function LoginForm() {
           </p>
         </header>
 
+        <GoogleSignIn mode="login" disabled={loading} />
+
         <div className="space-y-4">
           <div>
             <TextInput
@@ -179,6 +182,8 @@ export function LoginForm() {
             onClick={() => router.push("/signup")}
           />
         </div>
+
+        <GoogleTerms mode="login" />
       </div>
     </AuthShell>
   );

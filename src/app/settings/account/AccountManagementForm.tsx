@@ -162,6 +162,15 @@ export function AccountManagementForm() {
             <SoundToggle />
           </section>
 
+          {user?.has_password === false ? (
+            <section className="flex flex-col gap-2" data-testid="google-only-note">
+              <h2 className="font-nunito text-sm font-bold text-ink">Sign-in method</h2>
+              <p className="font-nunito text-sm text-muted">
+                You sign in with Google, so there is no password to change. If you ever want one, use
+                &ldquo;Forgot Password?&rdquo; on the login page and you can use either way.
+              </p>
+            </section>
+          ) : (
           <section className="flex flex-col gap-5">
             <div>
               <h2 className="font-nunito text-sm font-bold text-ink">Change Password</h2>
@@ -218,6 +227,7 @@ export function AccountManagementForm() {
               Save
             </Button>
           </section>
+          )}
 
           <section className="flex flex-col gap-4 border-t border-line/70 pt-8">
             <div>

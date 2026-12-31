@@ -16,8 +16,11 @@ const WS_ORIGIN = API_ORIGIN.replace(/^http/, "ws");
  */
 const csp = [
   `default-src 'self'`,
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  `style-src 'self' 'unsafe-inline'`,
+  // accounts.google.com/gsi/*: Sign in with Google (button script, its styles,
+  // the button iframe and its token check).
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://accounts.google.com/gsi/client`,
+  `style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style`,
+  `frame-src https://accounts.google.com/gsi/`,
   // Dev-only: picsum.photos + w3schools.com back the demo sample gists'
   // placeholder media (no real backend media exists yet to test against).
   // Never allowed in production — only Cloudinary, the real media host, is.
@@ -34,7 +37,7 @@ const csp = [
   // silently blocks that XHR, which surfaces as a bare "network error",
   // not a CSP violation, making it look like a connectivity problem.
   // upload.imagekit.io: same story for ImageKit's direct browser uploads.
-  `connect-src 'self' ${API_ORIGIN} ${WS_ORIGIN} https://api.giphy.com https://api.cloudinary.com https://res.cloudinary.com https://upload.imagekit.io https://ik.imagekit.io https://*.giphy.com`,
+  `connect-src 'self' ${API_ORIGIN} ${WS_ORIGIN} https://api.giphy.com https://api.cloudinary.com https://res.cloudinary.com https://upload.imagekit.io https://ik.imagekit.io https://*.giphy.com https://accounts.google.com/gsi/`,
   `frame-ancestors 'none'`,
   `base-uri 'self'`,
   `form-action 'self'`,

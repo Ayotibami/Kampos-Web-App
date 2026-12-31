@@ -7,6 +7,7 @@ import { AuthShell } from "@/components/layout/AuthShell";
 import { Button } from "@/components/ui/Button";
 import { TextInput } from "@/components/ui/TextInput";
 import { LinkText } from "@/components/ui/LinkText";
+import { GoogleSignIn, GoogleTerms } from "@/components/auth/GoogleSignIn";
 import { ErrorModal } from "@/components/ui/FeedbackModal";
 import { notifyAuthToast } from "@/components/auth/AuthToast";
 import { PasswordChecklist, isPasswordValid } from "@/components/ui/PasswordChecklist";
@@ -101,6 +102,8 @@ export function SignupForm() {
             updates and stories for your campus.
           </p>
         </header>
+
+        <GoogleSignIn mode="signup" disabled={loading} />
 
         <div className="space-y-4">
           <div>
@@ -237,6 +240,8 @@ export function SignupForm() {
             onClick={() => router.push("/login")}
           />
         </div>
+
+        <GoogleTerms mode="signup" />
       </div>
     </AuthShell>
   );

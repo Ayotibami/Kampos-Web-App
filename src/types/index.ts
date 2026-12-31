@@ -24,6 +24,9 @@ export interface Account {
   account_id?: string;
   email: string;
   is_otp_verified?: boolean;
+  /** False for an account that signed up with Google and never set a
+   * password — password-only actions (change password/email) don't apply. */
+  has_password?: boolean;
   created_at?: string;
   /** Account-level admin tier, distinct from ProfileType (which is
    * per-profile, e.g. an "idiot" PROFILE can exist for moderation reasons

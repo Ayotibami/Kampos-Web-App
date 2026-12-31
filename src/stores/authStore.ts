@@ -5,6 +5,7 @@ import type { AxiosRequestConfig } from "axios";
 import { api, apiErrorMessage, type ApiEnvelope } from "@/lib/api";
 import { isAdminRole } from "@/lib/roles";
 import { pickActiveProfile } from "@/lib/activeProfile";
+import { clearStoredAttribution, getStoredAttribution } from "@/lib/attribution";
 import { normalizeProfileType, type Account, type ProfileType } from "@/types";
 
 /**
@@ -83,6 +84,12 @@ interface AuthState {
     invite_code?: string;
   }) => Promise<AuthGateState>;
   login: (creds: { email: string; password: string }) => Promise<AuthGateState>;
+  /** Sign in / sign up with a Google ID token (from Google's own button).
+   * `isNew` is true when this created a brand-new account. */
+  googleLogin: (
+    idToken: string,
+    opts?: { reactivate?: boolean },
+  ) => Promise<{ state: AuthGateState; isNew: boolean }>;
   /** The single source of truth — hits the backend, derives the gate
    * state from the real account + profile rows, and stores both. Every
    * page-load gate check and every post-auth-action redirect goes through
@@ -205,6 +212,26 @@ export const useAuthStore = create<AuthState>()(
           return await get().resolveAuthState();
         } catch (err) {
           set({ error: apiErrorMessage(err, "Login failed"), loading: false });
+          throw err;
+        }
+      },
+
+      googleLogin: async (idToken, opts) => {
+        set({ loading: true, error: null });
+        try {
+          // First-touch UTM/referrer/invite code rides along, same as register.
+          const attribution = getStoredAttribution();
+          const res = await api.post<ApiEnvelope<{ is_new?: boolean }>>("/auth/oauth/google", {
+            id_token: idToken,
+            ...(opts?.reactivate ? { reactivate: true } : {}),
+            ...attribution,
+          });
+          const isNew = !!res.data?.data?.is_new;
+          if (isNew) clearStoredAttribution();
+          const state = await get().resolveAuthState();
+          return { state, isNew };
+        } catch (err) {
+          set({ error: apiErrorMessage(err, "Google sign-in failed"), loading: false });
           throw err;
         }
       },
