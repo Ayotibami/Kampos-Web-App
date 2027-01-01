@@ -20,6 +20,7 @@ import { DesktopSidebar } from "@/components/layout/DesktopSidebar";
 import { InputModalitySync } from "@/components/layout/InputModalitySync";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { SplashScreen } from "@/components/brand/SplashScreen";
+import { Analytics } from "@vercel/analytics/next";
 import { env } from "@/lib/env";
 import "./globals.css";
 
@@ -233,6 +234,7 @@ export default function RootLayout({
         <MobileTabBar />
         <DesktopSidebar />
         {children}
+        <Analytics />
       </body>
     </html>
   );
