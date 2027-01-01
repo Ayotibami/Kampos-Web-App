@@ -4,6 +4,7 @@
  */
 export {
   ArrowLeft,
+  ArrowRight,
   Search,
   X,
   Menu,

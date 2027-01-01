@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Heart, RefreshCw, DeleteIconFill } from "@/components/ui/icons";
+import { Heart, RefreshCw, DeleteIconFill, ArrowLeft } from "@/components/ui/icons";
 import { Illustration } from "@/components/brand/illustrations";
 import { Avatar } from "@/components/ui/Avatar";
-import { Linkify } from "@/components/ui/Linkify";
-import { useCommentStore } from "@/stores/commentStore";
+import { CommentBody } from "./CommentBody";
+import { GistReplyVine, FaceStack } from "./ReplyVine";
+import { buildChildren, commentName, descendants, participants, threadStyle } from "@/lib/commentTree";
+import { useCommentStore, findComment, rootIdOf } from "@/stores/commentStore";
 import { useAuthStore, useIsAdmin } from "@/stores/authStore";
 import { requireAuth } from "@/lib/requireAuth";
 import { timeAgo } from "@/lib/format";
@@ -58,32 +60,6 @@ export function CommentSkeletonItem({ short }: { short?: boolean }) {
   );
 }
 
-const COMMENT_TRUNCATE_LENGTH = 200;
-
-/** Collapses long comment bodies behind a "...more" toggle so one wall of
- * text can't push the rest of the thread out of view. */
-function CommentBody({ text }: { text: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const isLong = text.length > COMMENT_TRUNCATE_LENGTH;
-  const shown = expanded || !isLong ? text : text.slice(0, COMMENT_TRUNCATE_LENGTH).trimEnd();
-
-  return (
-    <p className="whitespace-pre-wrap break-words font-nunito text-sm leading-relaxed text-ink/90 dark:text-white/90">
-      <Linkify text={shown} />
-      {isLong && !expanded && "… "}
-      {isLong && (
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="font-nunito text-sm font-semibold text-brand-accent hover:underline"
-        >
-          {expanded ? " less" : "more"}
-        </button>
-      )}
-    </p>
-  );
-}
-
 /**
  * One comment bubble — its own component (not inline in the .map) so it can
  * own its entrance animation without replaying it on unrelated re-renders:
@@ -97,6 +73,8 @@ function CommentBubble({
   highlighted,
   onReact,
   onDelete,
+  onReply,
+  children,
 }: {
   comment: Comment;
   /** Position in the currently-loaded list — staggers the entrance so a
@@ -114,6 +92,10 @@ function CommentBubble({
    * through its shared ErrorModal; this bubble only needs to know whether
    * to stop its own spinner and close its own confirm modal. */
   onDelete: () => Promise<void>;
+  /** Tapping "Reply" under the bubble. */
+  onReply?: () => void;
+  /** Rendered under the bubble inside the same row — the replies pill/vine. */
+  children?: React.ReactNode;
 }) {
   const reacted = !!c.my_reaction;
   const avitag = useAuthStore((s) => s.avitag);
@@ -254,6 +236,16 @@ function CommentBubble({
             )}
           </button>
 
+          {onReply && !c.comment_id.startsWith("offline-") && (
+            <button
+              type="button"
+              onClick={onReply}
+              className="mr-auto ml-3 rounded-full px-2 py-1 font-nunito text-xs font-bold text-muted transition hover:text-brand active:scale-95 dark:text-white/60"
+            >
+              Respond o
+            </button>
+          )}
+
           {canDelete && (
             <button
               type="button"
@@ -267,6 +259,8 @@ function CommentBubble({
         </div>
       </motion.div>
 
+      {children}
+
       {canDelete && (
         <ConfirmModal
           open={showDeleteConfirm}
@@ -275,9 +269,11 @@ function CommentBubble({
           loading={deleting}
           title={isOwn ? "Delete your comment?" : `Delete ${c.avitag ? `${c.avitag}'s` : "this"} comment?`}
           message={
-            isOwn
-              ? "This can't be undone."
-              : "This can't be undone — you're deleting this as an admin."
+            (c.reply_count ?? 0) > 0
+              ? `This also deletes its ${c.reply_count} ${c.reply_count === 1 ? "reply" : "replies"}. This can't be undone.`
+              : isOwn
+                ? "This can't be undone."
+                : "This can't be undone — you're deleting this as an admin."
           }
           confirmLabel="Delete"
           icon={<DeleteIconFill size={26} weight="fill" />}
@@ -310,8 +306,31 @@ export function CommentList({
    * element's own (nonexistent) scroll container. */
   scrollable?: boolean;
 }) {
-  const { itemsByGist, errorByGist, loadingMoreByGist, hasMoreByGist, recentlyLiveIds, listByGist, loadMoreByGist, reactComment, unreactComment, remove } =
-    useCommentStore();
+  const {
+    itemsByGist,
+    errorByGist,
+    loadingMoreByGist,
+    hasMoreByGist,
+    recentlyLiveIds,
+    repliesByRoot,
+    drillByGist,
+    listByGist,
+    loadMoreByGist,
+    reactComment,
+    unreactComment,
+    remove,
+    loadThread,
+    setReplyTo,
+    drillInto,
+    drillBack,
+    resetThreadUi,
+  } = useCommentStore();
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Top-level comments whose replies are open (vine showing).
+  const [openThreads, setOpenThreads] = useState<Set<string>>(() => new Set());
+  const gistIdForUi = gist?.gist_id;
+  const drill = (gistIdForUi && drillByGist[gistIdForUi]) || [];
+  const drilledTop = gistIdForUi && drill.length ? findComment({ itemsByGist, repliesByRoot }, gistIdForUi, drill[drill.length - 1]) : undefined;
   const sentinelRef = useRef<HTMLLIElement>(null);
   // Shared error surface for both react and delete failures below — both
   // are just "something went wrong, tell the viewer" cases for this list.
@@ -342,6 +361,29 @@ export function CommentList({
       listByGist(gist.gist_id).catch(() => {});
     }
   }, [gist?.gist_id, listByGist]);
+
+  // Leaving a gist (or closing the sheet) drops its drill-down + reply target,
+  // so the next visit starts from the plain list again.
+  useEffect(() => {
+    if (!gistIdForUi) return;
+    return () => resetThreadUi(gistIdForUi);
+  }, [gistIdForUi, resetThreadUi]);
+
+  // Drilled into a comment that no longer exists (deleted) → step out.
+  useEffect(() => {
+    if (gistIdForUi && drill.length && !drilledTop) resetThreadUi(gistIdForUi);
+  }, [gistIdForUi, drill.length, drilledTop, resetThreadUi]);
+
+  // Drilled view needs that comment's thread; and jump to the top when the
+  // drill level changes so the pinned comment is what you see first.
+  const drilledRoot = drilledTop ? rootIdOf(drilledTop) : undefined;
+  useEffect(() => {
+    if (drilledRoot) void loadThread(drilledRoot);
+  }, [drilledRoot, loadThread]);
+  useEffect(() => {
+    if (scrollable) rootRef.current?.scrollTo({ top: 0 });
+    else rootRef.current?.scrollIntoView({ block: "start" });
+  }, [drill.length, scrollable]);
 
   // Non-scrollable mode has no internal scroll container for the onScroll
   // handler below to listen on, so pagination instead watches a sentinel
@@ -406,6 +448,40 @@ export function CommentList({
     }
   };
 
+  const openThread = (c: Comment) => {
+    setOpenThreads((prev) => new Set(prev).add(c.comment_id));
+    void loadThread(rootIdOf(c));
+  };
+  const closeThread = (id: string) =>
+    setOpenThreads((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  // Reply to a top-level comment or the pinned comment: aim the composer at
+  // it (and make sure its replies are showing).
+  const startReply = (c: Comment) => {
+    if (!gist?.gist_id) return;
+    if (!requireAuth("reply to comments")) return;
+    if (c.comment_id.startsWith("offline-")) return;
+    setReplyTo(gist.gist_id, c);
+    if (!c.parent_comment_id && !(drill.length > 0)) openThread(c);
+  };
+  // Reply to a card inside the vine. At the last inline level the answer
+  // would vanish behind "Continue thread", so open that thread instead.
+  const replyToNode = (c: Comment, atLimit: boolean) => {
+    if (!gist?.gist_id) return;
+    if (!requireAuth("reply to comments")) return;
+    if (atLimit) drillInto(gist.gist_id, c.comment_id);
+    else setReplyTo(gist.gist_id, c);
+  };
+  const vineHandlers = (g: string) => ({
+    onReact: (c: Comment) => void handleCommentReact(c.comment_id, g, !!c.my_reaction),
+    onReply: replyToNode,
+    onDelete: (c: Comment) => handleCommentDelete(c.comment_id, g),
+    onContinue: (c: Comment) => drillInto(g, c.comment_id),
+  });
+
   // h-full on the empty/error states below only works while this root is
   // itself a bounded flex child (the sidebar/sheet case) — in natural-flow
   // mode there's no ancestor height for h-full to resolve against, so it
@@ -415,6 +491,7 @@ export function CommentList({
 
   return (
     <div
+      ref={rootRef}
       className={
         scrollable
           ? `min-h-0 flex-1 overflow-y-auto no-scrollbar ${className}`
@@ -463,22 +540,105 @@ export function CommentList({
             Nobody don talk yet, Talk your own na!
           </p>
         </div>
+      ) : drilledTop && gist?.gist_id ? (
+        <div className="py-3 pr-2">
+          {/* Where am I? Back + a trail of who's been opened. */}
+          <div className="vine-scope mb-3 flex flex-wrap items-center gap-1.5 font-nunito text-xs" style={threadStyle(rootIdOf(drilledTop))}>
+            <button
+              type="button"
+              onClick={() => drillBack(gist.gist_id)}
+              aria-label="Back"
+              className="-ml-1 flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-black/5 active:scale-90 dark:text-white dark:hover:bg-white/10"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <button type="button" onClick={() => resetThreadUi(gist.gist_id)} className="font-semibold text-muted dark:text-white/70">
+              Comments
+            </button>
+            {drill.map((id) => {
+              const n = findComment({ itemsByGist, repliesByRoot }, gist.gist_id, id);
+              return (
+                <span key={id} className="flex items-center gap-1.5">
+                  <span className="text-muted dark:text-white/50">›</span>
+                  <span className="vine-soft rounded-full px-2.5 py-0.5 font-bold">{n ? commentName(n) : "…"}</span>
+                </span>
+              );
+            })}
+          </div>
+          <ul className="vine-scope" style={threadStyle(rootIdOf(drilledTop))}>
+            <CommentBubble
+              key={drilledTop.comment_id}
+              comment={drilledTop}
+              index={0}
+              highlighted={false}
+              onReact={() => handleCommentReact(drilledTop.comment_id, gist.gist_id, !!drilledTop.my_reaction)}
+              onDelete={() => handleCommentDelete(drilledTop.comment_id, gist.gist_id)}
+              onReply={() => startReply(drilledTop)}
+            >
+              <GistReplyVine
+                topId={drilledTop.comment_id}
+                topAuthor={drilledTop.avitag}
+                rootId={rootIdOf(drilledTop)}
+                {...vineHandlers(gist.gist_id)}
+              />
+            </CommentBubble>
+          </ul>
+        </div>
       ) : (
         <ul className="space-y-4 py-4 pr-2">
-          {items.map((c, i) => (
-            <CommentBubble
-              key={c.comment_id}
-              comment={c}
-              index={i}
-              highlighted={!!recentlyLiveIds[c.comment_id]}
-              onReact={() => gist?.gist_id && handleCommentReact(c.comment_id, gist.gist_id, !!c.my_reaction)}
-              onDelete={() =>
-                gist?.gist_id
-                  ? handleCommentDelete(c.comment_id, gist.gist_id)
-                  : Promise.reject(new Error("Missing gist"))
-              }
-            />
-          ))}
+          {items.map((c, i) => {
+            const gid = gist?.gist_id;
+            const thread = repliesByRoot[c.comment_id];
+            const total = thread ? thread.length : (c.reply_count ?? 0);
+            const open = openThreads.has(c.comment_id);
+            return (
+              <CommentBubble
+                key={c.comment_id}
+                comment={c}
+                index={i}
+                highlighted={!!recentlyLiveIds[c.comment_id]}
+                onReact={() => gid && handleCommentReact(c.comment_id, gid, !!c.my_reaction)}
+                onDelete={() => (gid ? handleCommentDelete(c.comment_id, gid) : Promise.reject(new Error("Missing gist")))}
+                onReply={() => startReply(c)}
+              >
+                <div className="vine-scope" style={threadStyle(c.comment_id)}>
+                {gid && total > 0 && !open && (
+                  <button
+                    type="button"
+                    onClick={() => openThread(c)}
+                    className="vine-soft mt-2 ml-1 flex items-center gap-2 rounded-full py-1.5 pl-3 pr-3.5 font-nunito text-xs font-extrabold transition active:scale-95"
+                  >
+                    {thread && (
+                      <FaceStack
+                        people={participants(descendants(buildChildren(thread), c.comment_id), 3)}
+                        ring="var(--color-surface-2)"
+                      />
+                    )}
+                    {total} {total === 1 ? "reply" : "replies"}
+                  </button>
+                )}
+                {gid && open && (
+                  <>
+                    <GistReplyVine
+                      topId={c.comment_id}
+                      topAuthor={c.avitag}
+                      rootId={c.comment_id}
+                      {...vineHandlers(gid)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => closeThread(c.comment_id)}
+                      style={{ color: "var(--vine)" }}
+                      className="mt-1 ml-1 rounded-full px-2 py-1.5 font-nunito text-xs font-bold"
+                    >
+                      Hide replies
+                    </button>
+                  </>
+                )}
+                </div>
+              </CommentBubble>
+            );
+          })}
           {gist?.gist_id && loadingMoreByGist[gist.gist_id] && (
             <li className="flex justify-center py-2">
               <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand/30 border-t-brand" />

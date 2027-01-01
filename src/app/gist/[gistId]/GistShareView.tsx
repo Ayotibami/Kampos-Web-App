@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, animate, motion, usePresence, useMotionValue, useTransform } from "framer-motion";
 import { AppShell } from "@/components/layout/AppShell";
 import { FeedGistCard } from "@/components/gist/FeedGistCard";
-import { CommentList } from "@/components/comment/CommentList";
-import { CommentPanel } from "@/components/comment/CommentPanel";
-import { CommentComposer, type CommentComposerHandle } from "@/components/comment/CommentComposer";
+// Lively comments UI (demo data for now) — see components/comment/life
+import { LifeCommentPanel, LifeGistComments, LifeGistComposer } from "@/components/comment/life/LifeComments";
+import type { LifeComposerHandle } from "@/components/comment/life/Composer";
 import { Avatar } from "@/components/ui/Avatar";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Button } from "@/components/ui/Button";
@@ -305,6 +305,7 @@ function SwipeCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFront]);
 
+
   return (
     <motion.div
       ref={cardRef}
@@ -332,8 +333,7 @@ function SwipeCard({
 
           {!removed && (
             <div ref={commentsAnchorRef} className="mt-6 scroll-mt-4">
-              <h2 className="px-1 font-nunito text-sm font-extrabold text-ink dark:text-white">Comments</h2>
-              <CommentList gist={gist} scrollable={false} className="mt-3" />
+              <LifeGistComments gist={gist} />
             </div>
           )}
         </div>
@@ -507,7 +507,7 @@ export function GistShareView({ context }: { context: GistContext }) {
   // doc), so unlike a multi-card-in-DOM layout there's no ambiguity about
   // which card's comments to scroll to — it's always the current one.
   const commentsAnchorRef = useRef<HTMLDivElement>(null);
-  const composerRef = useRef<CommentComposerHandle>(null);
+  const composerRef = useRef<LifeComposerHandle>(null);
   const handleToggleComments = useCallback(() => {
     commentsAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     composerRef.current?.focus();
@@ -794,7 +794,7 @@ export function GistShareView({ context }: { context: GistContext }) {
             {!currentRemoved && (
               <div className="z-10 w-full shrink-0 border-t border-line bg-surface/95 px-4 pb-[max(12px,env(safe-area-inset-bottom,0px))] pt-3 backdrop-blur-md sm:px-6">
                 <div className="mx-auto w-full max-w-[600px]">
-                  <CommentComposer ref={composerRef} gist={current} />
+                  <LifeGistComposer ref={composerRef} gist={current} />
                 </div>
               </div>
             )}
@@ -815,7 +815,7 @@ export function GistShareView({ context }: { context: GistContext }) {
               </div>
             </div>
             <div className="h-full w-[360px] shrink-0">
-              <CommentPanel gist={currentRemoved ? undefined : current} />
+              <LifeCommentPanel gist={currentRemoved ? undefined : current} />
             </div>
           </div>
         )}

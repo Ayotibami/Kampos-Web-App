@@ -7,7 +7,8 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Heart, MessageCircle, ShareIconFill, FlagIconFill, DeleteIconFill, VolumeIconFill, MuteIconFill, Plus, RefreshCw, ChevronLeft } from "@/components/ui/icons";
 import { useAnyModalOpen } from "@/stores/modalStore";
 import { CreateVideoSheet } from "@/components/video/CreateVideoSheet";
-import { SpotCommentSheet } from "@/components/video/SpotCommentSheet";
+// Lively comments UI (demo data for now) — see components/comment/life
+import { LifeSpotSheet } from "@/components/comment/life/LifeSpotSheet";
 import { Avatar } from "@/components/ui/Avatar";
 import { Linkify } from "@/components/ui/Linkify";
 import { useAuthStore } from "@/stores/authStore";
@@ -1165,11 +1166,11 @@ function VideoFeedContentInner() {
         )}
 
         <CreateVideoSheet open={composeOpen} onClose={() => setComposeOpen(false)} onPosted={handlePosted} />
-        <SpotCommentSheet
+        <LifeSpotSheet
           open={!!commentsSpotId}
           onClose={() => setCommentsSpotId(null)}
           spotId={commentsSpotId}
-          commentCount={activeSpot?.comments_count ?? 0}
+          author={{ avitag: activeSpot?.avitag, name: activeSpot?.first_name, imageUrl: activeSpot?.image_url, campus: activeSpot?.campus_tag, major: activeSpot?.major_tag }}
         />
       </div>
     </AppShell>

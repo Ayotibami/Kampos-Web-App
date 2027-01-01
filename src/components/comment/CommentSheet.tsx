@@ -4,7 +4,7 @@ import { Modal } from "@/components/ui/Modal";
 import { X } from "@/components/ui/icons";
 import { CommentList } from "./CommentList";
 import { CommentComposer } from "./CommentComposer";
-import { useCommentStore } from "@/stores/commentStore";
+import { useCommentStore, useCommentTotal } from "@/stores/commentStore";
 import type { Gist } from "@/types";
 
 /**
@@ -37,7 +37,7 @@ export function CommentSheet({
   // a time, so items.length alone under-counts the moment a gist has more
   // than that. Falls back to items.length only for a gist with no counts
   // yet at all (e.g. a freshly-created offline-queued gist).
-  const commentCount = gist?.counts?.comments_count ?? items.length;
+  const commentCount = useCommentTotal(gist);
   // Same distinction CommentPanel draws (see its own comment) — cached
   // means a fetch actually resolved for this gist, so a bare
   // `items.length === 0` can't be trusted as "truly empty" while still loading.
@@ -72,11 +72,9 @@ export function CommentSheet({
               the close button, so the bar itself always stays — mobile's
               only obvious way to dismiss the sheet. */}
           <div className="relative flex shrink-0 items-center justify-center border-b border-line bg-brand/[0.04] px-5 py-4 backdrop-blur-sm dark:border-white/10 dark:bg-brand-ink/85">
-            {commentCount > 0 && (
-              <span className="font-nunito text-sm font-medium text-ink dark:text-white">
-                {commentCount} {commentCount === 1 ? "Comment" : "Comments"}
-              </span>
-            )}
+            <span className="font-nunito text-sm font-medium text-ink dark:text-white">
+              {commentCount > 0 ? `${commentCount} ${commentCount === 1 ? "Comment" : "Comments"}` : "No comments"}
+            </span>
             <button
               type="button"
               onClick={onClose}

@@ -433,3 +433,25 @@ textarea {
 @media (prefers-reduced-motion:reduce){
   .rp-row.rp-pulse,.rp-row.rp-pulse .rp-bub,.rp-row.rp-pulse .rp-box,.rp-row.rp-pulse .rp-tick,.rp-glow{animation:none}
 }
+
+/* Reply threads: each thread picks ONE colour from the gist-card palette
+   (see threadColor in lib/commentTree.ts) and sets --vine-base on its
+   wrapper. The palette is deliberately dark and muted, so dark mode mixes
+   it toward white to keep branch lines and rings visible. */
+.vine-scope {
+  --vine: var(--vine-base);
+  --vine-solid: var(--vine-base);
+}
+.dark .vine-scope {
+  --vine: color-mix(in srgb, var(--vine-base) 42%, white);
+}
+.vine-card {
+  background: color-mix(in srgb, var(--vine) 9%, var(--color-surface-2));
+}
+.dark .vine-card {
+  background: color-mix(in srgb, var(--vine) 20%, #2b3b5a);
+}
+.vine-soft {
+  background: color-mix(in srgb, var(--vine) 14%, transparent);
+  color: var(--vine);
+}

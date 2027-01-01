@@ -8,7 +8,8 @@ import { motion } from "framer-motion";
 import { AppShell } from "@/components/layout/AppShell";
 import { FeedGistCard } from "@/components/gist/FeedGistCard";
 import { FeedGistCardSkeleton } from "@/components/gist/FeedGistCardSkeleton";
-import { CommentPanel } from "@/components/comment/CommentPanel";
+// Lively comments UI (demo data for now) — see components/comment/life
+import { LifeCommentPanel as CommentPanel } from "@/components/comment/life/LifeComments";
 import { NotificationPermissionPrompt } from "@/components/notifications/NotificationPermissionPrompt";
 import { getPushSupport, isSubscribed } from "@/lib/notificationPush";
 import { detectIOSSafari, isStandalone } from "@/lib/pwaInstall";
@@ -28,7 +29,7 @@ const CreateGistSheet = dynamic(
   { ssr: false },
 );
 const CommentSheet = dynamic(
-  () => import("@/components/comment/CommentSheet").then((m) => m.CommentSheet),
+  () => import("@/components/comment/life/LifeComments").then((m) => m.LifeCommentSheet),
   { ssr: false },
 );
 // Reads live profile data (useAuthStore) that only exists client-side, so

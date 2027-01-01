@@ -70,6 +70,17 @@ export interface SpotComment {
    * generic `reactions` table (entity_type: 'COMMENT') gist comments
    * already react against. See KamposBackend's spot-comment.repo.ts. */
   my_reaction: string | null;
+  /** Reply plumbing — same meaning as the gist Comment's fields. */
+  parent_comment_id?: string | null;
+  root_comment_id?: string | null;
+  depth?: number;
+  /** Top-level comments only: replies at every depth underneath. */
+  reply_count?: number;
+  /** Same "lively" fields as gist comments (GIF, sticker, voice note, chip, big emoji, pin, author heart). */
+  kind?: "text" | "gif" | "sticker" | "voice" | "chip" | "big";
+  payload?: Record<string, unknown> | null;
+  pinned?: boolean;
+  author_liked?: boolean;
 }
 
 /** Builds a realistic placeholder comment from the viewer's own already-
@@ -81,7 +92,7 @@ export interface SpotComment {
  * the same "offline-" prefix convention so anything that already guards
  * against acting on a not-yet-synced comment (e.g. reacting) just works
  * here too, unchanged. */
-function buildOptimisticSpotComment(spotId: string, text: string, tempId: string): SpotComment {
+function buildOptimisticSpotComment(spotId: string, text: string, tempId: string, extra: Partial<SpotComment> = {}): SpotComment {
   const { avitag, profiles } = useAuthStore.getState();
   const myProfile = profiles.find((p) => p.avitag === avitag);
   return {
@@ -97,6 +108,7 @@ function buildOptimisticSpotComment(spotId: string, text: string, tempId: string
     image_url: (myProfile?.image_url as string | undefined) ?? null,
     reactions_count: 0,
     my_reaction: null,
+    ...extra,
   };
 }
 
@@ -160,6 +172,17 @@ export function isSpotFeedFresh(): boolean {
   return Date.now() - lastFetchedAt <= SPOT_FEED_TTL_MS;
 }
 
+/** GIF / sticker / voice / chip / big emoji details sent along with a spot comment. */
+export interface SpotCommentExtra {
+  kind?: string;
+  payload?: Record<string, unknown>;
+}
+
+const extraOf = (e?: SpotCommentExtra) => ({
+  ...(e?.kind && e.kind !== "text" ? { kind: e.kind as SpotComment["kind"] } : {}),
+  ...(e?.payload ? { payload: e.payload } : {}),
+});
+
 interface SpotState {
   spots: Spot[];
   loading: boolean;
@@ -175,6 +198,11 @@ interface SpotState {
    * because a retry is in flight, so the retry UI stays up until it
    * actually succeeds (mirrors commentStore's own errorByGist). */
   commentsErrorBySpot: Record<string, string | undefined>;
+  /** Replies under each top-level spot comment (any depth), flat + oldest-first, keyed by the top-level comment's id. */
+  repliesByRoot: Record<string, SpotComment[]>;
+  threadLoading: Record<string, boolean>;
+  threadError: Record<string, boolean>;
+  loadThread: (rootId: string, opts?: { force?: boolean }) => Promise<void>;
 
   // A single profile's own Spots — the grid on ProfileView's Spot tab, and
   // the scoped feed a tap into that grid opens (see VideoFeedContent's own
@@ -209,13 +237,16 @@ interface SpotState {
   fetchSpotById: (spotId: string) => Promise<Spot | null>;
   toggleLike: (spotId: string) => Promise<void>;
   fetchComments: (spotId: string) => Promise<void>;
-  addComment: (spotId: string, text: string) => Promise<void>;
+  /** `parent` makes it a reply to that comment (any depth). */
+  addComment: (spotId: string, text: string, parent?: SpotComment | null, extra?: SpotCommentExtra) => Promise<string | undefined>;
+  /** The spot's author pins (or unpins) a top-level comment. One pin per spot. */
+  setSpotCommentPinned: (spotId: string, commentId: string, pinned: boolean) => Promise<void>;
   /** Single tap-to-like on a Spot comment — same "always 'LOVE', never a
    * toggle-between-types picker" shape commentStore's own reactComment
    * uses for Gist comments, against the exact same generic /reactions
    * endpoint (entity_type: 'COMMENT'). unreactSpotComment is the toggle-off. */
-  reactSpotComment: (spotId: string, commentId: string) => Promise<void>;
-  unreactSpotComment: (spotId: string, commentId: string) => Promise<void>;
+  reactSpotComment: (spotId: string, commentId: string, opts?: { asAuthor?: boolean }) => Promise<void>;
+  unreactSpotComment: (spotId: string, commentId: string, opts?: { asAuthor?: boolean }) => Promise<void>;
   /** Own-comment or admin delete — same DELETE /spot-comments/:id endpoint
    * either way (the backend branches on role), matching Gist's own
    * commentStore.remove(): waits for the request to succeed before dropping
@@ -248,6 +279,20 @@ interface SpotState {
   insertUserSpotIfMissing: (spot: Spot) => void;
 }
 
+/** Applies `fn` to one spot comment wherever it lives (top-level list or any loaded reply thread). */
+function mapSpotCommentEverywhere(
+  s: { commentsBySpot: Record<string, SpotComment[]>; repliesByRoot: Record<string, SpotComment[]> },
+  spotId: string,
+  commentId: string,
+  fn: (c: SpotComment) => SpotComment,
+) {
+  const apply = (l: SpotComment[]) => (l.some((c) => c.comment_id === commentId) ? l.map((c) => (c.comment_id === commentId ? fn(c) : c)) : l);
+  return {
+    commentsBySpot: { ...s.commentsBySpot, [spotId]: apply(s.commentsBySpot[spotId] ?? []) },
+    repliesByRoot: Object.fromEntries(Object.entries(s.repliesByRoot).map(([k, l]) => [k, apply(l)])),
+  };
+}
+
 export const useSpotStore = create<SpotState>((set, get) => ({
   spots: [],
   // Starts true, not false — VideoFeedContent always calls fetchFeed() on
@@ -266,6 +311,9 @@ export const useSpotStore = create<SpotState>((set, get) => ({
   commentsBySpot: {},
   commentsLoadingBySpot: {},
   commentsErrorBySpot: {},
+  repliesByRoot: {},
+  threadLoading: {},
+  threadError: {},
 
   userSpots: [],
   userSpotsAvitag: null,
@@ -453,20 +501,99 @@ export const useSpotStore = create<SpotState>((set, get) => ({
     }
   },
 
-  addComment: async (spotId, text) => {
+  loadThread: async (rootId, opts = {}) => {
+    if (!opts.force && (get().repliesByRoot[rootId] || get().threadLoading[rootId])) return;
+    set((st) => ({
+      threadLoading: { ...st.threadLoading, [rootId]: true },
+      threadError: { ...st.threadError, [rootId]: false },
+    }));
+    try {
+      const res = await api.get<ApiEnvelope<SpotComment[]>>(`/spot-comments/thread/${encodeURIComponent(rootId)}`);
+      set((st) => ({
+        repliesByRoot: { ...st.repliesByRoot, [rootId]: res.data?.data ?? [] },
+        threadLoading: { ...st.threadLoading, [rootId]: false },
+      }));
+    } catch {
+      set((st) => ({
+        threadLoading: { ...st.threadLoading, [rootId]: false },
+        threadError: { ...st.threadError, [rootId]: true },
+      }));
+    }
+  },
+
+  addComment: async (spotId, text, parent, extra) => {
+    if (parent) {
+      // A reply — shown straight away inside its thread, undone on failure.
+      if (parent.comment_id.startsWith("offline-")) throw new Error("Still sending that comment — reply once it has synced.");
+      const rootId = parent.root_comment_id ?? parent.comment_id;
+      const depth = (parent.depth ?? 0) + 1;
+      const loaded = !!get().repliesByRoot[rootId];
+      const optimisticReply = buildOptimisticSpotComment(spotId, text, crypto.randomUUID(), {
+        parent_comment_id: parent.comment_id,
+        root_comment_id: rootId,
+        depth,
+        ...extraOf(extra),
+      });
+      set((s) => ({
+        spots: s.spots.map((sp) => (sp.spot_id === spotId ? { ...sp, comments_count: sp.comments_count + 1 } : sp)),
+        repliesByRoot: loaded ? { ...s.repliesByRoot, [rootId]: [...s.repliesByRoot[rootId], optimisticReply] } : s.repliesByRoot,
+      }));
+      try {
+        const res = await api.post<ApiEnvelope<SpotComment>>("/spot-comments", {
+          spot_id: spotId,
+          text,
+          parent_comment_id: parent.comment_id,
+          ...(extra?.kind && extra.kind !== "text" ? { kind: extra.kind } : {}),
+          ...(extra?.payload ? { payload: extra.payload } : {}),
+        });
+        const created = res.data?.data;
+        set((s) => ({
+          repliesByRoot: s.repliesByRoot[rootId]
+            ? {
+                ...s.repliesByRoot,
+                [rootId]: s.repliesByRoot[rootId].map((c) => (c.comment_id === optimisticReply.comment_id ? (created ?? c) : c)),
+              }
+            : s.repliesByRoot,
+          commentsBySpot: s.repliesByRoot[rootId]
+            ? s.commentsBySpot
+            : {
+                ...s.commentsBySpot,
+                [spotId]: (s.commentsBySpot[spotId] ?? []).map((c) =>
+                  c.comment_id === rootId ? { ...c, reply_count: (c.reply_count ?? 0) + 1 } : c,
+                ),
+              },
+        }));
+        // The thread's own fetch may have started before this reply existed; ask again.
+        if (get().threadLoading[rootId]) void get().loadThread(rootId, { force: true });
+        return created?.comment_id;
+      } catch (err) {
+        set((s) => ({
+          spots: s.spots.map((sp) => (sp.spot_id === spotId ? { ...sp, comments_count: Math.max(0, sp.comments_count - 1) } : sp)),
+          repliesByRoot: s.repliesByRoot[rootId]
+            ? { ...s.repliesByRoot, [rootId]: s.repliesByRoot[rootId].filter((c) => c.comment_id !== optimisticReply.comment_id) }
+            : s.repliesByRoot,
+        }));
+        throw new Error(apiErrorMessage(err, "Couldn't post your reply"));
+      }
+    }
     // Optimistic now, not just the count — buildOptimisticSpotComment pulls
     // the same first_name/campus_tag/major_tag/image_url the server's own
     // profile join would have returned from authStore instead, which is
     // already sitting in memory client-side, so there's nothing left to
     // actually wait on before showing it.
     const tempId = crypto.randomUUID();
-    const optimistic = buildOptimisticSpotComment(spotId, text, tempId);
+    const optimistic = buildOptimisticSpotComment(spotId, text, tempId, extraOf(extra));
     set((s) => ({
       spots: s.spots.map((sp) => (sp.spot_id === spotId ? { ...sp, comments_count: sp.comments_count + 1 } : sp)),
       commentsBySpot: { ...s.commentsBySpot, [spotId]: [optimistic, ...(s.commentsBySpot[spotId] ?? [])] },
     }));
     try {
-      const res = await api.post<ApiEnvelope<SpotComment>>("/spot-comments", { spot_id: spotId, text });
+      const res = await api.post<ApiEnvelope<SpotComment>>("/spot-comments", {
+        spot_id: spotId,
+        text,
+        ...(extra?.kind && extra.kind !== "text" ? { kind: extra.kind } : {}),
+        ...(extra?.payload ? { payload: extra.payload } : {}),
+      });
       const created = res.data?.data;
       set((s) => ({
         commentsBySpot: {
@@ -476,6 +603,7 @@ export const useSpotStore = create<SpotState>((set, get) => ({
           ),
         },
       }));
+      return created?.comment_id;
     } catch (err) {
       // Roll back both the count and the placeholder — same "undo exactly
       // this call's own change" reasoning every other optimistic action
@@ -497,94 +625,120 @@ export const useSpotStore = create<SpotState>((set, get) => ({
   // Spot (likeRequestChains) — a double-tap race on a single comment's own
   // reaction is a much lower-stakes/lower-frequency thing to get slightly
   // out of order than a Spot's own like count.
-  reactSpotComment: async (spotId, commentId) => {
-    set((s) => ({
-      commentsBySpot: {
-        ...s.commentsBySpot,
-        [spotId]: (s.commentsBySpot[spotId] ?? []).map((c) =>
-          c.comment_id === commentId
-            ? { ...c, my_reaction: "LOVE", reactions_count: c.reactions_count + (c.my_reaction ? 0 : 1) }
-            : c,
-        ),
-      },
-    }));
+  reactSpotComment: async (spotId, commentId, opts) => {
+    set((s) =>
+      mapSpotCommentEverywhere(s, spotId, commentId, (c) => ({
+        ...c,
+        ...(opts?.asAuthor ? { author_liked: true } : {}),
+        my_reaction: "LOVE",
+        reactions_count: c.reactions_count + (c.my_reaction ? 0 : 1),
+      })),
+    );
     try {
       await api.post("/reactions", { entity_type: "COMMENT", entity_id: commentId, type: "LOVE" });
     } catch {
       // Revert — same "undo exactly this call's own delta" reasoning
       // toggleLike's own catch block already follows.
-      set((s) => ({
-        commentsBySpot: {
-          ...s.commentsBySpot,
-          [spotId]: (s.commentsBySpot[spotId] ?? []).map((c) =>
-            c.comment_id === commentId
-              ? { ...c, my_reaction: null, reactions_count: Math.max(0, c.reactions_count - 1) }
-              : c,
-          ),
-        },
-      }));
+      set((s) =>
+        mapSpotCommentEverywhere(s, spotId, commentId, (c) => ({
+          ...c,
+          my_reaction: null,
+          reactions_count: Math.max(0, c.reactions_count - 1),
+        })),
+      );
     }
   },
 
-  unreactSpotComment: async (spotId, commentId) => {
-    set((s) => ({
-      commentsBySpot: {
-        ...s.commentsBySpot,
-        [spotId]: (s.commentsBySpot[spotId] ?? []).map((c) =>
-          c.comment_id === commentId
-            ? { ...c, my_reaction: null, reactions_count: Math.max(0, c.reactions_count - (c.my_reaction ? 1 : 0)) }
-            : c,
-        ),
-      },
-    }));
+  unreactSpotComment: async (spotId, commentId, opts) => {
+    set((s) =>
+      mapSpotCommentEverywhere(s, spotId, commentId, (c) => ({
+        ...c,
+        ...(opts?.asAuthor ? { author_liked: false } : {}),
+        my_reaction: null,
+        reactions_count: Math.max(0, c.reactions_count - (c.my_reaction ? 1 : 0)),
+      })),
+    );
     try {
       await api.delete(`/reactions/entity/COMMENT/${encodeURIComponent(commentId)}`);
     } catch {
-      set((s) => ({
-        commentsBySpot: {
-          ...s.commentsBySpot,
-          [spotId]: (s.commentsBySpot[spotId] ?? []).map((c) =>
-            c.comment_id === commentId
-              ? { ...c, my_reaction: "LOVE", reactions_count: c.reactions_count + 1 }
-              : c,
-          ),
-        },
-      }));
+      set((s) =>
+        mapSpotCommentEverywhere(s, spotId, commentId, (c) => ({
+          ...c,
+          my_reaction: "LOVE",
+          reactions_count: c.reactions_count + 1,
+        })),
+      );
+    }
+  },
+
+  setSpotCommentPinned: async (spotId, commentId, pinned) => {
+    const before = get().commentsBySpot[spotId];
+    const apply = (list: SpotComment[]) => {
+      const marked = list.map((c) => ({ ...c, pinned: pinned && c.comment_id === commentId }));
+      return pinned ? [...marked.filter((c) => c.pinned), ...marked.filter((c) => !c.pinned)] : marked;
+    };
+    set((s) => ({ commentsBySpot: { ...s.commentsBySpot, [spotId]: apply(s.commentsBySpot[spotId] ?? []) } }));
+    try {
+      if (pinned) await api.put(`/spot-comments/${encodeURIComponent(commentId)}/pin`);
+      else await api.delete(`/spot-comments/${encodeURIComponent(commentId)}/pin`);
+    } catch (err) {
+      if (before) set((s) => ({ commentsBySpot: { ...s.commentsBySpot, [spotId]: before } }));
+      throw new Error(apiErrorMessage(err, "Couldn't pin that comment"));
     }
   },
 
   removeSpotComment: async (spotId, commentId) => {
-    // Optimistic — commentsBySpot is what SpotCommentSheet actually
-    // renders from, so removing it here is enough on its own. Captured
-    // before removing so a failure can restore it at its exact original
-    // position.
-    let removed: { item: SpotComment; index: number } | undefined;
-    set((s) => {
-      const list = s.commentsBySpot[spotId] ?? [];
-      const idx = list.findIndex((c) => c.comment_id === commentId);
-      if (idx !== -1) removed = { item: list[idx], index: idx };
-      return {
-        commentsBySpot: { ...s.commentsBySpot, [spotId]: list.filter((c) => c.comment_id !== commentId) },
-        // Mirrors the bump addComment gives this same counter on the way in.
-        spots: s.spots.map((sp) => (sp.spot_id === spotId ? { ...sp, comments_count: Math.max(0, sp.comments_count - 1) } : sp)),
-      };
-    });
-    try {
-      await api.delete(`/spot-comments/${encodeURIComponent(commentId)}`);
-    } catch (err) {
-      if (removed) {
-        const restore = removed;
+    // Optimistic. A top-level comment takes its whole thread with it; a
+    // reply takes everything under it. Snapshots let a failure put it all back.
+    const before = get();
+    const topList = before.commentsBySpot[spotId] ?? [];
+    const topIdx = topList.findIndex((c) => c.comment_id === commentId);
+    let goneCount = 1;
+    let restore: () => void = () => {};
+    if (topIdx !== -1) {
+      const item = topList[topIdx];
+      const thread = before.repliesByRoot[commentId];
+      goneCount = 1 + (thread ? thread.length : (item.reply_count ?? 0));
+      set((s) => {
+        const repliesByRoot = { ...s.repliesByRoot };
+        delete repliesByRoot[commentId];
+        return {
+          commentsBySpot: { ...s.commentsBySpot, [spotId]: (s.commentsBySpot[spotId] ?? []).filter((c) => c.comment_id !== commentId) },
+          repliesByRoot,
+        };
+      });
+      restore = () =>
         set((s) => {
           const list = s.commentsBySpot[spotId] ?? [];
           return {
-            commentsBySpot: {
-              ...s.commentsBySpot,
-              [spotId]: [...list.slice(0, restore.index), restore.item, ...list.slice(restore.index)],
-            },
-            spots: s.spots.map((sp) => (sp.spot_id === spotId ? { ...sp, comments_count: sp.comments_count + 1 } : sp)),
+            commentsBySpot: { ...s.commentsBySpot, [spotId]: [...list.slice(0, topIdx), item, ...list.slice(topIdx)] },
+            repliesByRoot: thread ? { ...s.repliesByRoot, [commentId]: thread } : s.repliesByRoot,
           };
         });
+    } else {
+      const found = Object.entries(before.repliesByRoot).find(([, l]) => l.some((c) => c.comment_id === commentId));
+      if (found) {
+        const [rootId, list] = found;
+        const gone = new Set<string>([commentId]);
+        for (const c of list) if (c.parent_comment_id && gone.has(c.parent_comment_id)) gone.add(c.comment_id);
+        goneCount = gone.size;
+        set((s) => ({
+          repliesByRoot: { ...s.repliesByRoot, [rootId]: (s.repliesByRoot[rootId] ?? []).filter((c) => !gone.has(c.comment_id)) },
+        }));
+        restore = () => set((s) => ({ repliesByRoot: { ...s.repliesByRoot, [rootId]: list } }));
       }
+    }
+    // Mirrors the bump addComment gives this same counter on the way in.
+    set((s) => ({
+      spots: s.spots.map((sp) => (sp.spot_id === spotId ? { ...sp, comments_count: Math.max(0, sp.comments_count - goneCount) } : sp)),
+    }));
+    try {
+      await api.delete(`/spot-comments/${encodeURIComponent(commentId)}`);
+    } catch (err) {
+      restore();
+      set((s) => ({
+        spots: s.spots.map((sp) => (sp.spot_id === spotId ? { ...sp, comments_count: sp.comments_count + goneCount } : sp)),
+      }));
       throw new Error(apiErrorMessage(err, "Failed to delete comment"));
     }
   },

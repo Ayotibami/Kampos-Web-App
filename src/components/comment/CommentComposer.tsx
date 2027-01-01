@@ -2,8 +2,9 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { SendIconFill } from "@/components/ui/icons";
-import { useCommentStore } from "@/stores/commentStore";
+import { SendIconFill, X } from "@/components/ui/icons";
+import { useCommentStore, findComment } from "@/stores/commentStore";
+import { commentName } from "@/lib/commentTree";
 import { requireAuth } from "@/lib/requireAuth";
 import { LIMITS } from "@/lib/brand";
 import { stripInvisibleChars, sanitizeForSubmit } from "@/lib/sanitize";
@@ -43,6 +44,18 @@ export const CommentComposer = forwardRef<
   }
 >(function CommentComposer({ gist, className = "", autoFocus = false }, ref) {
   const create = useCommentStore((s) => s.create);
+  const setReplyTo = useCommentStore((s) => s.setReplyTo);
+  // Who a send goes to: the comment you tapped Reply on, otherwise the
+  // comment you've opened with "Continue thread", otherwise nobody (a plain
+  // top-level comment).
+  const replyTo = useCommentStore((s) => (gist?.gist_id ? s.replyToByGist[gist.gist_id] ?? null : null));
+  const drilledParent = useCommentStore((s) => {
+    const id = gist?.gist_id;
+    const stack = id ? s.drillByGist[id] : undefined;
+    return id && stack?.length ? findComment(s, id, stack[stack.length - 1]) ?? null : null;
+  });
+  const parent = replyTo ?? drilledParent;
+  const parentName = parent ? commentName(parent) : "";
   // Keyed by gist_id, same reasoning as CommentPanel's own drafts — an
   // in-progress draft belongs to the gist it was written for, so swiping
   // to a different card shows that gist's own (possibly empty) draft
@@ -86,6 +99,12 @@ export const CommentComposer = forwardRef<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Tapping "Reply" somewhere in the list puts the cursor in the box.
+  const replyToId = replyTo?.comment_id;
+  useEffect(() => {
+    if (replyToId) textareaRef.current?.focus();
+  }, [replyToId]);
+
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -121,8 +140,9 @@ export const CommentComposer = forwardRef<
     // to have the bubble vanish a moment later.
     playSound("whoosh");
     try {
-      await create({ gist_id: gistId, text: clean });
+      await create({ gist_id: gistId, text: clean, parent });
       setDrafts((prev) => ({ ...prev, [gistId]: "" }));
+      if (replyTo) setReplyTo(gistId, null);
     } catch (err) {
       // Previously silently ignored — a failed send left the draft intact
       // (fine) but gave zero indication anything had gone wrong, so it
@@ -134,6 +154,22 @@ export const CommentComposer = forwardRef<
   };
 
   return (
+    <div className="shrink-0">
+    {replyTo && gist?.gist_id && (
+      <div className="flex items-center justify-between border-t border-line bg-brand/[0.08] pl-4 pr-1 dark:border-white/10 dark:bg-brand/20">
+        <span className="truncate font-nunito text-[13px] text-ink dark:text-white">
+          Responding to <span className="font-extrabold text-brand dark:text-brand-accent">{parentName}</span>
+        </span>
+        <button
+          type="button"
+          onClick={() => setReplyTo(gist.gist_id, null)}
+          aria-label="Cancel reply"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted dark:text-white/70"
+        >
+          <X className="h-[18px] w-[18px]" />
+        </button>
+      </div>
+    )}
     <div className={`flex gap-2 ${className}`}>
       <ErrorModal open={!!sendError} onClose={() => setSendError(undefined)} message={sendError} />
       <div className="relative flex-1">
@@ -147,7 +183,7 @@ export const CommentComposer = forwardRef<
             setDrafts((prev) => ({ ...prev, [gistId]: value }));
           }}
           onScroll={updateScrollThumb}
-          placeholder="Talk your own..."
+          placeholder={parent ? `Respond to ${parentName}...` : "Talk your own..."}
           disabled={!gist}
           rows={1}
           style={{ maxHeight: COMPOSER_MAX_HEIGHT }}
@@ -241,6 +277,7 @@ export const CommentComposer = forwardRef<
           </AnimatePresence>
         </span>
       </button>
+    </div>
     </div>
   );
 });

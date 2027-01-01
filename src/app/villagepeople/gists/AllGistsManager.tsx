@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AdminGistCard } from "@/components/villagepeople/AdminGistCard";
-import { CommentPanel } from "@/components/comment/CommentPanel";
+// Lively comments UI (demo data for now) — see components/comment/life
+import { LifeCommentPanel as CommentPanel } from "@/components/comment/life/LifeComments";
 import { TextInput } from "@/components/ui/TextInput";
 import { Linkify } from "@/components/ui/Linkify";
 import { ErrorModal } from "@/components/ui/FeedbackModal";
@@ -20,7 +21,7 @@ import type { Gist } from "@/types";
 // pulls the mobile bottom-sheet (+ its composer) out of this page's main
 // chunk since it's only ever needed after a real tap.
 const CommentSheet = dynamic(
-  () => import("@/components/comment/CommentSheet").then((m) => m.CommentSheet),
+  () => import("@/components/comment/life/LifeComments").then((m) => m.LifeCommentSheet),
   { ssr: false },
 );
 

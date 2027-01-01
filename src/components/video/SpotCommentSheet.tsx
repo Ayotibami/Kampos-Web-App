@@ -8,7 +8,10 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Linkify, linkifyAsHighlightSpans } from "@/components/ui/Linkify";
 import { Illustration } from "@/components/brand/illustrations";
 import { CommentSkeletonItem } from "@/components/comment/CommentList";
-import { X, RefreshCw, SendIconFill, Heart, DeleteIconFill } from "@/components/ui/icons";
+import { X, RefreshCw, SendIconFill, Heart, DeleteIconFill, ArrowLeft } from "@/components/ui/icons";
+import { ReplyVine, FaceStack } from "@/components/comment/ReplyVine";
+import { buildChildren, commentName, descendants, participants, threadStyle } from "@/lib/commentTree";
+import type { Comment } from "@/types";
 import { ConfirmModal, ErrorModal } from "@/components/ui/FeedbackModal";
 import { useSpotStore, type SpotComment } from "@/stores/spotStore";
 import { useAuthStore, useIsAdmin } from "@/stores/authStore";
@@ -56,6 +59,8 @@ function SpotCommentBubble({
   index,
   onReact,
   onDelete,
+  onReply,
+  children,
 }: {
   comment: SpotComment;
   index: number;
@@ -65,6 +70,9 @@ function SpotCommentBubble({
    * the shared ErrorModal; this bubble only needs to know whether to stop
    * its own spinner and close its own confirm modal. */
   onDelete: () => Promise<void>;
+  onReply?: () => void;
+  /** Replies pill / vine, rendered under the bubble. */
+  children?: React.ReactNode;
 }) {
   const avatarColor = gistColorFor(c.avitag);
   const schoolInfo = [c.major_tag, c.campus_tag].filter(Boolean).join(" ");
@@ -171,6 +179,16 @@ function SpotCommentBubble({
             )}
           </button>
 
+          {onReply && !c.comment_id.startsWith("offline-") && (
+            <button
+              type="button"
+              onClick={onReply}
+              className="mr-auto ml-3 rounded-full px-2 py-1 font-nunito text-xs font-bold text-muted transition hover:text-brand active:scale-95 dark:text-white/60"
+            >
+              Respond o
+            </button>
+          )}
+
           {canDelete && (
             <button
               type="button"
@@ -184,6 +202,8 @@ function SpotCommentBubble({
         </div>
       </div>
 
+      {children}
+
       {canDelete && (
         <ConfirmModal
           open={showDeleteConfirm}
@@ -191,7 +211,13 @@ function SpotCommentBubble({
           onConfirm={handleConfirmDelete}
           loading={deleting}
           title={isOwn ? "Delete your comment?" : `Delete ${c.avitag}'s comment?`}
-          message={isOwn ? "This can't be undone." : "This can't be undone — you're deleting this as an admin."}
+          message={
+            (c.reply_count ?? 0) > 0
+              ? `This also deletes its ${c.reply_count} ${c.reply_count === 1 ? "reply" : "replies"}. This can't be undone.`
+              : isOwn
+                ? "This can't be undone."
+                : "This can't be undone — you're deleting this as an admin."
+          }
           confirmLabel="Delete"
           icon={<DeleteIconFill size={26} weight="fill" />}
         />
@@ -223,6 +249,15 @@ export function SpotCommentSheet({
   const reactSpotComment = useSpotStore((s) => s.reactSpotComment);
   const unreactSpotComment = useSpotStore((s) => s.unreactSpotComment);
   const removeSpotComment = useSpotStore((s) => s.removeSpotComment);
+  const repliesByRoot = useSpotStore((s) => s.repliesByRoot);
+  const threadLoading = useSpotStore((s) => s.threadLoading);
+  const threadError = useSpotStore((s) => s.threadError);
+  const loadThread = useSpotStore((s) => s.loadThread);
+  // Reply UI state lives here (the sheet is the only place it's used).
+  const [openThreads, setOpenThreads] = useState<Set<string>>(() => new Set());
+  const [replyTo, setReplyTo] = useState<SpotComment | null>(null);
+  const [drill, setDrill] = useState<string[]>([]);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -246,8 +281,58 @@ export function SpotCommentSheet({
     if (!open) {
       setText("");
       setSendError(undefined);
+      setReplyTo(null);
+      setDrill([]);
+      setOpenThreads(new Set());
     }
   }, [open]);
+
+  const findSpotComment = (id: string): SpotComment | undefined =>
+    items.find((c) => c.comment_id === id) ??
+    Object.values(repliesByRoot)
+      .flat()
+      .find((c) => c.comment_id === id);
+  const drilledTop = drill.length ? findSpotComment(drill[drill.length - 1]) : undefined;
+  const drilledRoot = drilledTop ? (drilledTop.root_comment_id ?? drilledTop.comment_id) : undefined;
+  // A drilled-into comment that has vanished (deleted) simply stops counting:
+  // drilledTop is undefined, so the plain list shows and replies go top-level.
+  useEffect(() => {
+    if (drilledRoot) void loadThread(drilledRoot);
+  }, [drilledRoot, loadThread]);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [drill.length]);
+  const parent = replyTo ?? drilledTop ?? null;
+  const parentName = parent ? commentName(parent as unknown as Comment) : "";
+  const openThread = (c: SpotComment) => {
+    setOpenThreads((prev) => new Set(prev).add(c.comment_id));
+    void loadThread(c.root_comment_id ?? c.comment_id);
+  };
+  const startReply = (c: SpotComment) => {
+    if (!requireAuth("reply to comments")) return;
+    setReplyTo(c);
+    if (!c.parent_comment_id && !drill.length) openThread(c);
+  };
+  const replyToNode = (c: Comment, atLimit: boolean) => {
+    if (!requireAuth("reply to comments")) return;
+    if (atLimit) {
+      setDrill((d) => [...d, c.comment_id]);
+      setReplyTo(null);
+    } else setReplyTo(c as unknown as SpotComment);
+  };
+  const vineProps = (rootId: string) => ({
+    thread: repliesByRoot[rootId] as unknown as Comment[] | undefined,
+    loading: !!threadLoading[rootId],
+    failed: !!threadError[rootId],
+    onRetry: () => void loadThread(rootId, { force: true }),
+    onReact: (c: Comment) => handleReact(c as unknown as SpotComment),
+    onReply: replyToNode,
+    onDelete: (c: Comment) => handleDelete(c.comment_id),
+    onContinue: (c: Comment) => {
+      setDrill((d) => [...d, c.comment_id]);
+      setReplyTo(null);
+    },
+  });
 
   const handleSend = async () => {
     const trimmed = text.trim();
@@ -261,10 +346,11 @@ export function SpotCommentSheet({
     // success below — same reasoning Gist's CommentComposer gives.
     playSound("whoosh");
     try {
-      await addComment(spotId, trimmed);
+      await addComment(spotId, trimmed, parent);
       // Clears only on success — a failed send leaves the draft intact so
       // nothing typed is lost, same as Gist's CommentComposer.
       setText("");
+      setReplyTo(null);
     } catch (err) {
       setSendError(apiErrorMessage(err, "Failed to post comment — try again"));
     } finally {
@@ -326,7 +412,7 @@ export function SpotCommentSheet({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3 no-scrollbar">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 py-3 no-scrollbar">
           <ErrorModal open={!!sendError} onClose={() => setSendError(undefined)} message={sendError} />
           {showSkeleton ? (
             <ul className="space-y-4 py-1">
@@ -355,20 +441,135 @@ export function SpotCommentSheet({
                 Nobody don talk yet, Talk your own na!
               </p>
             </div>
+          ) : drilledTop ? (
+            <div className="py-1">
+              <div
+                className="vine-scope mb-3 flex flex-wrap items-center gap-1.5 font-nunito text-xs"
+                style={threadStyle(drilledRoot ?? drilledTop.comment_id)}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrill((d) => d.slice(0, -1));
+                    setReplyTo(null);
+                  }}
+                  aria-label="Back"
+                  className="-ml-1 flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-black/5 active:scale-90 dark:text-white dark:hover:bg-white/10"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrill([]);
+                    setReplyTo(null);
+                  }}
+                  className="font-semibold text-muted dark:text-white/70"
+                >
+                  Comments
+                </button>
+                {drill.map((id) => {
+                  const n = findSpotComment(id);
+                  return (
+                    <span key={id} className="flex items-center gap-1.5">
+                      <span className="text-muted dark:text-white/50">›</span>
+                      <span className="vine-soft rounded-full px-2.5 py-0.5 font-bold">
+                        {n ? commentName(n as unknown as Comment) : "…"}
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+              <ul className="vine-scope" style={threadStyle(drilledRoot ?? drilledTop.comment_id)}>
+                <SpotCommentBubble
+                  key={drilledTop.comment_id}
+                  comment={drilledTop}
+                  index={0}
+                  onReact={() => handleReact(drilledTop)}
+                  onDelete={() => handleDelete(drilledTop.comment_id)}
+                  onReply={() => startReply(drilledTop)}
+                >
+                  <ReplyVine
+                    topId={drilledTop.comment_id}
+                    topAuthor={drilledTop.avitag}
+                    {...vineProps(drilledRoot ?? drilledTop.comment_id)}
+                  />
+                </SpotCommentBubble>
+              </ul>
+            </div>
           ) : (
             <ul className="space-y-4 py-1">
-              {items.map((c, i) => (
-                <SpotCommentBubble
-                  key={c.comment_id}
-                  comment={c}
-                  index={i}
-                  onReact={() => handleReact(c)}
-                  onDelete={() => handleDelete(c.comment_id)}
-                />
-              ))}
+              {items.map((c, i) => {
+                const thread = repliesByRoot[c.comment_id];
+                const total = thread ? thread.length : (c.reply_count ?? 0);
+                const isOpen = openThreads.has(c.comment_id);
+                return (
+                  <SpotCommentBubble
+                    key={c.comment_id}
+                    comment={c}
+                    index={i}
+                    onReact={() => handleReact(c)}
+                    onDelete={() => handleDelete(c.comment_id)}
+                    onReply={() => startReply(c)}
+                  >
+                    <div className="vine-scope" style={threadStyle(c.comment_id)}>
+                    {total > 0 && !isOpen && (
+                      <button
+                        type="button"
+                        onClick={() => openThread(c)}
+                        className="vine-soft ml-1 mt-2 flex items-center gap-2 rounded-full py-1.5 pl-3 pr-3.5 font-nunito text-xs font-extrabold transition active:scale-95"
+                      >
+                        {thread && (
+                          <FaceStack
+                            people={participants(descendants(buildChildren(thread as unknown as Comment[]), c.comment_id), 3)}
+                            ring="var(--color-surface-2)"
+                          />
+                        )}
+                        {total} {total === 1 ? "reply" : "replies"}
+                      </button>
+                    )}
+                    {isOpen && (
+                      <>
+                        <ReplyVine topId={c.comment_id} topAuthor={c.avitag} {...vineProps(c.comment_id)} />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenThreads((prev) => {
+                              const next = new Set(prev);
+                              next.delete(c.comment_id);
+                              return next;
+                            })
+                          }
+                          style={{ color: "var(--vine)" }}
+                          className="ml-1 mt-1 rounded-full px-2 py-1.5 font-nunito text-xs font-bold"
+                        >
+                          Hide replies
+                        </button>
+                      </>
+                    )}
+                    </div>
+                  </SpotCommentBubble>
+                );
+              })}
             </ul>
           )}
         </div>
+
+        {replyTo && (
+          <div className="flex shrink-0 items-center justify-between border-t border-line bg-brand/[0.08] pl-4 pr-1 dark:border-white/10 dark:bg-brand/20">
+            <span className="truncate font-nunito text-[13px] text-ink dark:text-white">
+              Responding to <span className="font-extrabold text-brand dark:text-brand-accent">{parentName}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setReplyTo(null)}
+              aria-label="Cancel reply"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted dark:text-white/70"
+            >
+              <X className="h-[18px] w-[18px]" />
+            </button>
+          </div>
+        )}
 
         <div className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] dark:border-white/10">
           <div className="relative flex-1">
@@ -398,7 +599,7 @@ export function SpotCommentSheet({
                   void handleSend();
                 }
               }}
-              placeholder="Add a comment…"
+              placeholder={parent ? `Respond to ${parentName}…` : "Add a comment…"}
               disabled={sending}
               className="w-full rounded-full bg-surface-2 px-4 py-2.5 font-nunito text-[13px] text-transparent caret-ink placeholder:text-faint focus:outline-none disabled:opacity-60 dark:bg-white/10 dark:caret-white"
             />

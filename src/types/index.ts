@@ -221,6 +221,21 @@ export interface Comment {
   level?: number | null;
   /** Commenter's avatar image, joined from their profile. */
   image_url?: string | null;
+  /** The comment this one replies to (null/absent = top-level comment). */
+  parent_comment_id?: string | null;
+  /** The top-level comment of the thread this reply lives in. */
+  root_comment_id?: string | null;
+  depth?: number;
+  /** Top-level comments only: replies at every depth underneath. */
+  reply_count?: number;
+  /** What kind of comment this is: plain text, a GIF, a sticker, a voice note, a quick chip or a big emoji. */
+  kind?: "text" | "gif" | "sticker" | "voice" | "chip" | "big";
+  /** The details of a GIF / sticker / voice note (links, sizes, waveform). */
+  payload?: Record<string, unknown> | null;
+  /** The gist's author pinned this comment to the top. */
+  pinned?: boolean;
+  /** The gist's author hearted this comment. */
+  author_liked?: boolean;
   [key: string]: unknown;
 }
 

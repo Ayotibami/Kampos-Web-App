@@ -23,7 +23,8 @@ import { Modal } from "@/components/ui/Modal";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ProfileGistCard } from "@/components/gist/ProfileGistCard";
 import { ProfileGistCardSkeleton } from "@/components/gist/ProfileGistCardSkeleton";
-import { CommentPanel } from "@/components/comment/CommentPanel";
+// Lively comments UI (demo data for now) — see components/comment/life
+import { LifeCommentPanel as CommentPanel } from "@/components/comment/life/LifeComments";
 import { ProfileSpotGrid } from "@/components/video/ProfileSpotGrid";
 
 // See FeedContent.tsx's identical dynamic() calls for the full reasoning —
@@ -33,7 +34,7 @@ const CreateGistSheet = dynamic(
   { ssr: false },
 );
 const CommentSheet = dynamic(
-  () => import("@/components/comment/CommentSheet").then((m) => m.CommentSheet),
+  () => import("@/components/comment/life/LifeComments").then((m) => m.LifeCommentSheet),
   { ssr: false },
 );
 import {

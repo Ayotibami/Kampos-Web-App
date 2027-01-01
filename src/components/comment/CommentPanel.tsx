@@ -2,7 +2,7 @@
 
 import { CommentList } from "./CommentList";
 import { CommentComposer } from "./CommentComposer";
-import { useCommentStore } from "@/stores/commentStore";
+import { useCommentStore, useCommentTotal } from "@/stores/commentStore";
 import type { Gist } from "@/types";
 
 /** Side-panel comment thread for a gist (desktop). Loads on mount, posts
@@ -16,7 +16,7 @@ export function CommentPanel({ gist }: { gist: Gist | undefined }) {
   const items = (gist?.gist_id && itemsByGist[gist.gist_id]) || [];
   // Same reasoning as CommentSheet's own commentCount — the gist's real
   // backend total, not just how many comments happen to be loaded so far.
-  const commentCount = gist?.counts?.comments_count ?? items.length;
+  const commentCount = useCommentTotal(gist);
   // Same distinction CommentList draws internally (see its own hasError):
   // cached means a real fetch actually resolved for this gist, so a bare
   // `items.length === 0` can't be trusted as "truly empty" while a fetch is
@@ -51,16 +51,12 @@ export function CommentPanel({ gist }: { gist: Gist | undefined }) {
       )}
 
       <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
-        {/* Header — nothing worth announcing about a count of zero, so the
-            whole bar (border and all) only shows up once there's at least
-            one real comment to actually count. */}
-        {commentCount > 0 && (
-          <div className="relative flex items-center justify-center border-b border-line bg-brand/[0.04] px-5 py-4 backdrop-blur-sm dark:border-white/10 dark:bg-brand-ink/85">
-            <span className="font-nunito text-sm font-medium text-ink dark:text-white">
-              {commentCount} {commentCount === 1 ? "Comment" : "Comments"}
-            </span>
-          </div>
-        )}
+        {/* Header — always there, so an empty thread says so plainly. */}
+        <div className="relative flex items-center justify-center border-b border-line bg-brand/[0.04] px-5 py-4 backdrop-blur-sm dark:border-white/10 dark:bg-brand-ink/85">
+          <span className="font-nunito text-sm font-medium text-ink dark:text-white">
+            {commentCount > 0 ? `${commentCount} ${commentCount === 1 ? "Comment" : "Comments"}` : "No comments"}
+          </span>
+        </div>
 
         <CommentList gist={gist} className="px-5" />
 

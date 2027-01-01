@@ -1204,6 +1204,10 @@ export const useGistStore = create<GistState>((set, get) => ({
           await api.post("/comments", {
             gist_id: action.payload.gist_id,
             text: action.payload.text,
+            // A reply queued offline carries the comment it answers.
+            ...(action.payload.parent_comment_id ? { parent_comment_id: action.payload.parent_comment_id } : {}),
+            ...(action.payload.kind ? { kind: action.payload.kind } : {}),
+            ...(action.payload.payload ? { payload: action.payload.payload } : {}),
           });
           break;
         case "report-gist":

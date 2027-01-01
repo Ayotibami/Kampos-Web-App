@@ -49,6 +49,11 @@ const csp = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
 
+  // Dev only (never shown in production): Next's round "N" badge defaults to the
+  // bottom-left corner, which is exactly where the comment box's "+" button sits,
+  // so tapping "+" opened the badge's error panel instead. Park it at the top-left.
+  devIndicators: { position: "top-left" },
+
   // Every page in this app reads the session cookie (gateServer/
   // resolveServerAuthState), which makes all of them "dynamic" — Next's
   // client-side Router cache defaults dynamic pages to a 0s TTL (changed
